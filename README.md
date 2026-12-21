@@ -105,10 +105,19 @@ thumbnails; tap a row or a plate to choose or change a piece.
 Menu → Appearance: Auto (follows the phone), Light or Dark; saved on the device and applied
 before first paint. All colours are CSS variables on `:root`; the dark set lives in
 `html[data-theme=dark]` (and the Auto media query). Light mode values are unchanged.
+Panels that show clothing (cards, showcase, Fits board, add screen, thumbs) keep the light
+variables in dark mode, so colours read true and cutout edges look as they do on white.
 
 ## 3D that doesn't vanish
 
 iOS drops WebGL contexts when the app is backgrounded or memory is tight, which left blank
 spaces where the chrome objects were. Each `stage()` handle now rebuilds its object in a
 fresh context when the old one is lost (checked every frame and on return to the app).
+
+## Apple cutouts
+
+On iPhone: Photos → touch and hold the piece → Copy, then **Paste cutout** on the Add screen
+(or save the sticker/PNG to Photos and choose it). Any image that already has a transparent
+background is detected (transparent border + >4% clear pixels) and its own edge is used at
+full resolution; the app's colour-based cutout is skipped. Refine still works on top of it.
 

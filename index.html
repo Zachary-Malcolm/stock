@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-21f">
+<meta name="stock-build" content="2026-12-21g">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -37,6 +37,9 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-hig
 }
 html[data-theme=dark]{--bg:#0b0b0c; --ink:#f1f2f3; --mid:#9a9fa4; --soft:#62676c; --line:#232527; --tile:#141516; --surface:#0b0b0c; --on-ink:#0b0b0c; --hover:#1b1c1e; --warn:#ff8f80; --warn-line:#53302b; --icon:#7f858a; --plate-bg:linear-gradient(180deg,rgba(30,32,34,.94),rgba(20,21,23,.9)); --plate-edge:linear-gradient(140deg,#5a6065 0%,#25282b 28%,#c4c9cd 52%,#34383c 78%,#8a9095 100%); --plate-hi:rgba(255,255,255,.07); --shadow:rgba(0,0,0,.6); --metal:linear-gradient(100deg,#c9ced2 0%,#7b8186 14%,#eef0f2 26%,#ffffff 31%,#a7adb2 38%,#5d6368 54%,#c4c9cd 70%,#ffffff 77%,#868c91 88%,#dfe2e4 100%); color-scheme:dark;}
 @media (prefers-color-scheme:dark){html[data-theme=auto]{--bg:#0b0b0c; --ink:#f1f2f3; --mid:#9a9fa4; --soft:#62676c; --line:#232527; --tile:#141516; --surface:#0b0b0c; --on-ink:#0b0b0c; --hover:#1b1c1e; --warn:#ff8f80; --warn-line:#53302b; --icon:#7f858a; --plate-bg:linear-gradient(180deg,rgba(30,32,34,.94),rgba(20,21,23,.9)); --plate-edge:linear-gradient(140deg,#5a6065 0%,#25282b 28%,#c4c9cd 52%,#34383c 78%,#8a9095 100%); --plate-hi:rgba(255,255,255,.07); --shadow:rgba(0,0,0,.6); --metal:linear-gradient(100deg,#c9ced2 0%,#7b8186 14%,#eef0f2 26%,#ffffff 31%,#a7adb2 38%,#5d6368 54%,#c4c9cd 70%,#ffffff 77%,#868c91 88%,#dfe2e4 100%); color-scheme:dark;}}
+/* dark mode keeps every panel that shows clothing light: true colours, and cutout edges read as on white */
+html[data-theme=dark] .card .pic,html[data-theme=dark] .showcase,html[data-theme=dark] .fitstage,html[data-theme=dark] .result,html[data-theme=dark] .scanbox,html[data-theme=dark] .drop,html[data-theme=dark] .pitem .pic,html[data-theme=dark] .thumbs span,html[data-theme=dark] .fth{--ink:#0b0b0c;--mid:#6f7377;--soft:#a4a8ac;--line:#e6e7e8;--tile:#f4f4f3;--icon:#8d9296;--plate-bg:linear-gradient(180deg,rgba(255,255,255,.92),rgba(250,250,250,.82));--plate-edge:linear-gradient(140deg,#ffffff 0%,#b8bdc1 28%,#f6f7f8 52%,#9ea4a9 78%,#e9ebec 100%);--plate-hi:rgba(255,255,255,.9);--shadow:rgba(20,22,26,.28);color:var(--ink);}
+@media (prefers-color-scheme:dark){html[data-theme=auto] .card .pic,html[data-theme=auto] .showcase,html[data-theme=auto] .fitstage,html[data-theme=auto] .result,html[data-theme=auto] .scanbox,html[data-theme=auto] .drop,html[data-theme=auto] .pitem .pic,html[data-theme=auto] .thumbs span,html[data-theme=auto] .fth{--ink:#0b0b0c;--mid:#6f7377;--soft:#a4a8ac;--line:#e6e7e8;--tile:#f4f4f3;--icon:#8d9296;--plate-bg:linear-gradient(180deg,rgba(255,255,255,.92),rgba(250,250,250,.82));--plate-edge:linear-gradient(140deg,#ffffff 0%,#b8bdc1 28%,#f6f7f8 52%,#9ea4a9 78%,#e9ebec 100%);--plate-hi:rgba(255,255,255,.9);--shadow:rgba(20,22,26,.28);color:var(--ink);}}
 html{transition:background-color .4s var(--ease);}
 html[data-theme=dark] #splash img,html[data-theme=auto] #splash img{border-radius:26px;}
 *,*::before,*::after{box-sizing:border-box;}
@@ -296,6 +299,9 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
 .round{width:44px;height:44px;}
 .pill{height:44px;}
 .opt{height:40px;padding:0 16px;}
+.applecut{margin-top:18px;padding:16px 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;}
+.applecut p{margin:0 0 6px;font-size:14px;line-height:1.5;color:var(--mid);}
+.applecut p b{color:var(--ink);font-weight:500;}
 .result{position:relative;aspect-ratio:4/5;background:var(--tile);border-radius:3px;overflow:hidden;animation:pop .7s var(--ease) both;}
 .result .stage3d{position:absolute;inset:0;}
 .result img{position:absolute;left:21%;top:21%;width:58%;height:58%;object-fit:contain;z-index:2;filter:drop-shadow(0 22px 22px rgba(0,0,0,.18));transition:opacity .25s;}
@@ -1326,12 +1332,19 @@ function finalize(S){
     /* the full-resolution photo, cut with the (smoothly scaled-up) mask: crisp on retina screens */
     var f=Math.min(S.src.width/w,OUT/(Math.max(bw,bh)*.92)*1.15),hw=Math.round(w*f),hh=Math.round(h*f);
     var hc=document.createElement("canvas");hc.width=hw;hc.height=hh;var hx=hc.getContext("2d");
-    hx.imageSmoothingQuality="high";hx.fillStyle="#fff";hx.fillRect(0,0,hw,hh);hx.drawImage(S.src,0,0,hw,hh);
+    hx.imageSmoothingQuality="high";
+    var untouched=false;
+    if(S.cutout&&S.alpha0){untouched=true;for(k=0;k<S.alpha.length;k++)if(S.alpha[k]!==S.alpha0[k]){untouched=false;break;}}
+    if(!S.cutout){hx.fillStyle="#fff";hx.fillRect(0,0,hw,hh);}
+    hx.drawImage(S.src,0,0,hw,hh);
+    if(untouched){ctx.drawImage(hc,x0*f,y0*f,bw*f,bh*f,ox,oy,bw*s2,bh*s2);}
+    else{
     var mk=document.createElement("canvas");mk.width=w;mk.height=h;var md=mk.getContext("2d").createImageData(w,h);
     for(k=0;k<S.alpha.length;k++){md.data[k*4+3]=S.alpha[k];}
     mk.getContext("2d").putImageData(md,0,0);
     hx.globalCompositeOperation="destination-in";hx.drawImage(mk,0,0,hw,hh);
     ctx.drawImage(hc,x0*f,y0*f,bw*f,bh*f,ox,oy,bw*s2,bh*s2);
+    }
   }else ctx.drawImage(c,x0,y0,bw,bh,ox,oy,bw*s2,bh*s2);
   var q=ctx.getImageData(0,0,OUT,OUT).data,votes={};
   for(k=0;k<q.length;k+=64){
@@ -1349,9 +1362,18 @@ function analyze(file){
     loadImg(url).then(function(img){
       URL.revokeObjectURL(url);
       var m=480,sc=Math.min(1,m/Math.max(img.width,img.height)),w=Math.round(img.width*sc),h=Math.round(img.height*sc);
+      /* already cut out (iPhone "Copy subject", a sticker, any transparent PNG)? use its own edge */
+      var t=document.createElement("canvas");t.width=w;t.height=h;var tx=t.getContext("2d");tx.drawImage(img,0,0,w,h);
+      var td=tx.getImageData(0,0,w,h).data,clear=0,edge=0,edgeClear=0,i,px,py;
+      for(i=0;i<w*h;i++){var a0=td[i*4+3];if(a0<16)clear++;px=i%w;py=(i/w)|0;if(px<2||py<2||px>=w-2||py>=h-2){edge++;if(a0<16)edgeClear++;}}
+      var cut=clear/(w*h)>.04&&edgeClear/edge>.6;
       var c=document.createElement("canvas");c.width=w;c.height=h;var x=c.getContext("2d");
       x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
       var S={w:w,h:h,orig:new Uint8ClampedArray(x.getImageData(0,0,w,h).data),alpha:null,note:"",src:img};
+      if(cut){
+        S.alpha=new Uint8Array(w*h);for(i=0;i<w*h;i++)S.alpha[i]=td[i*4+3];
+        S.cutout=true;S.alpha0=new Uint8Array(S.alpha);resolve(S);return;
+      }
       S.alpha=autoAlpha(S,55);
       var f=clearedFraction(S.alpha);
       if(f>.9){S.alpha=new Uint8Array(w*h).fill(255);S.note="Couldn’t tell the piece from the background. Use Tap to remove or Erase below.";}
@@ -1363,9 +1385,12 @@ function analyze(file){
 function addPick(){
   if(addStage){addStage.dispose();addStage=null;}
   $("#addBody").innerHTML='<h2 class="display metal" style="font-size:clamp(56px,14vw,110px)">Add</h2>'+
-    '<button class="drop" id="chooseBtn" type="button"><div class="stage3d" id="addStage"></div><b>Choose a photo</b><span>Lay the piece flat on a plain surface with all of it in frame. A plain backdrop gives the cleanest cutout.</span></button>';
+    '<button class="drop" id="chooseBtn" type="button"><div class="stage3d" id="addStage"></div><b>Choose a photo</b><span>Lay the piece flat on a plain surface with all of it in frame. A plain backdrop gives the cleanest cutout.</span></button>'+
+    '<div class="applecut"><span class="mono mid">Cleanest edges</span><p>In Photos, touch and hold the piece until it lifts, tap <b>Copy</b>, then paste it here. Apple’s cutout is used as is.</p>'+
+    '<button class="pill block out" id="pasteBtn" type="button">Paste cutout</button></div>';
   addStage=stage($("#addStage"),"star",{slot:"add",dist:6.8,seed:29,spin:.5});
   $("#chooseBtn").addEventListener("click",function(){$("#file").click();});
+  $("#pasteBtn").addEventListener("click",pasteCutout);
 }
 function openAdd(){$("#add").hidden=false;$("#add").classList.remove("closing");addPick();}
 function closeAdd(){
@@ -1384,7 +1409,9 @@ $("#dAdd").addEventListener("click",function(){
 });
 $("#addClose").addEventListener("click",closeAdd);
 $("#file").addEventListener("change",function(e){
-  var f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  var f=e.target.files&&e.target.files[0];e.target.value="";if(f)takeFile(f);
+});
+function takeFile(f){
   if(addStage){addStage.dispose();addStage=null;}
   var prev=URL.createObjectURL(f);
   $("#addBody").innerHTML='<div class="scanbox"><img alt="" src="'+prev+'"></div><div class="status mono" id="status">Finding the piece</div>';
@@ -1392,13 +1419,29 @@ $("#file").addEventListener("change",function(e){
   var minWait=new Promise(function(r){setTimeout(r,1600);});
   Promise.all([analyze(f),minWait]).then(function(r){clearInterval(tm);URL.revokeObjectURL(prev);review(r[0]);})
   .catch(function(){clearInterval(tm);toast("Couldn’t read that image");addPick();});
+}
+/* paste: an iPhone "Copy subject" from Photos lands here as a ready-made cutout */
+function pasteCutout(){
+  if(!navigator.clipboard||!navigator.clipboard.read){toast("Paste isn’t available here. Save the cutout to Photos and choose it");return;}
+  navigator.clipboard.read().then(function(list){
+    for(var i=0;i<list.length;i++){
+      var ty=list[i].types.filter(function(t){return t.indexOf("image/")===0;})[0];
+      if(ty)return list[i].getType(ty).then(function(b){takeFile(new File([b],"cutout."+(ty.split("/")[1]||"png"),{type:ty}));});
+    }
+    toast("No image on the clipboard. In Photos, long-press the piece and tap Copy");
+  }).catch(function(){toast("Paste was blocked. Save the cutout to Photos and choose it");});
+}
+document.addEventListener("paste",function(e){
+  if($("#add").hidden||!$("#chooseBtn"))return;
+  var f=e.clipboardData&&e.clipboardData.files&&e.clipboardData.files[0];
+  if(f&&/^image\//.test(f.type)){e.preventDefault();takeFile(f);}
 });
 function review(S){
   var tool="tap",tol=55,hist=[],nameTouched=false,painting=false,last=null,timer=0,shot=null;
   var first=finalize(S),sel=first.ratio>1.5?"shoes":(first.ratio<.7?"bottom":"top"),color=first.color;shot=first;
   function nameFor(cat){return color.charAt(0).toUpperCase()+color.slice(1)+" "+catOf(cat).label.toLowerCase();}
   $("#addBody").innerHTML=
-    '<div class="result"><div class="stage3d" id="rStage"></div><img id="rImg" alt="Cutout preview" src="'+first.img+'"><span class="corner mono mid">New piece</span></div>'+
+    '<div class="result"><div class="stage3d" id="rStage"></div><img id="rImg" alt="Cutout preview" src="'+first.img+'"><span class="corner mono mid">'+(S.cutout?"Your cutout, used as is":"New piece")+'</span></div>'+
     (S.note?'<p class="note" style="margin:0">'+esc(S.note)+'</p>':'')+
     '<div class="field" style="margin-top:4px"><label class="mono mid" for="nm">Name</label><input class="line" id="nm" maxlength="40" value="'+esc(nameFor(sel))+'"></div>'+
     '<div class="field" style="margin-top:4px"><span class="lbl mono mid">Type</span><div class="opts" id="cats"></div></div>'+
