@@ -154,3 +154,12 @@ under it as two small windows on the right (the base layer smallest). Tapping a 
 - Empty search says what was searched with a Clear search button; unworn pieces read
   "Not worn yet" / "Not yet" instead of 0 / 00.
 
+## Share a fit
+
+The round share button beside Shuffle / Save fit (current fit) and on each saved fit opens a
+preview sheet; **Share image** sends a 1080×1350 PNG to the iPhone share sheet (download
+elsewhere). `fitImage()` draws it on a canvas: light board ground, the chrome star faint
+behind (icon-512 with multiply), every piece at its `boxOf()` place with a soft shadow, the
+STOCK mark and date on top, the fit name and a head-to-toe piece list below. The preview
+step exists because iOS only opens the share sheet from a direct tap.
+
