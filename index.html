@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<meta name="stock-build" content="2026-12-21c">
+<meta name="stock-build" content="2026-12-21d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -198,22 +198,52 @@ input[type=range]{width:100%;accent-color:#0b0b0c;}
 @media (min-width:900px){.fitgrid{grid-template-columns:1fr 1fr;gap:48px;}}
 .fitstage{position:relative;background:var(--tile);border-radius:3px;aspect-ratio:4/5;overflow:hidden;}
 .fitstage .stage3d{position:absolute;inset:0;opacity:.9;}
-.mannequin{position:absolute;left:50%;top:6%;height:88%;aspect-ratio:200/360;transform:translateX(-50%);}
-.mannequin svg{position:absolute;inset:0;width:100%;height:100%;}
-.slot{position:absolute;border:1px dashed #c8cacc;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--soft);transition:transform .5s var(--ease),border-color .3s;}
-.slot:hover{border-color:var(--ink);}
-.slot.filled{border-color:transparent;}
-.slot img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(0,0,0,.15));pointer-events:none;animation:pop .6s var(--ease) both;}
+.fitstage .stage3d{opacity:.42;}
+.fitstage .corner{position:absolute;z-index:6;font-size:10px;}
+.fitstage .c1{left:14px;top:12px;}.fitstage .c2{right:14px;top:10px;}.fitstage .c3{left:14px;bottom:12px;}
+.board{position:absolute;inset:0;}
+/* empty plate: a white tile with a hairline chrome edge, fine-line icon and label */
+.plate{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0;
+  border:1px solid transparent;border-radius:12px;isolation:isolate;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(250,250,250,.82)) padding-box,
+             linear-gradient(140deg,#ffffff 0%,#b8bdc1 28%,#f6f7f8 52%,#9ea4a9 78%,#e9ebec 100%) border-box;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 10px 24px -14px rgba(20,22,26,.28);
+  transition:transform .5s var(--ease),box-shadow .5s var(--ease),background .4s;animation:plateIn .7s var(--ease) both;animation-delay:var(--d,0ms);}
+.plate.round{border-radius:50%;}
+.plate .pic{width:34%;max-width:46px;height:auto;fill:none;stroke:#8d9296;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round;}
+.plate .plbl{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mid);}
+.plate.round .plbl{display:none;}
+.plate .pno{position:absolute;left:9px;top:7px;font-size:9px;letter-spacing:.08em;color:var(--soft);}
+.plate.round .pno{display:none;}
+.plate:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 16px 30px -14px rgba(20,22,26,.34);}
+/* filled plate: the piece itself, sitting on a soft contact shadow */
+.plate.filled{background:none;border-color:transparent;box-shadow:none;}
+.plate.filled::after{content:"";position:absolute;left:18%;right:18%;bottom:2%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,22,26,.16),transparent);z-index:-1;}
+.plate.filled .pno{opacity:0;}
+.plate img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.14));pointer-events:none;animation:pop .6s var(--ease) both;}
+@keyframes plateIn{from{opacity:0;transform:translateY(10px) scale(.97);}to{opacity:1;transform:none;}}
+/* current fit list */
+.frow{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line);text-align:left;}
+.frow:first-child{border-top:1px solid var(--line);}
+.fth{flex:none;width:52px;height:64px;border-radius:6px;background:var(--tile);display:flex;align-items:center;justify-content:center;}
+.fth img{width:84%;height:84%;object-fit:contain;}
+.fth svg{width:26px;height:26px;fill:none;stroke:#a4a8ac;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;}
+.ftx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.ftx .mono{font-size:10px;letter-spacing:.08em;text-transform:uppercase;}
+.ftx b{font-weight:500;font-size:16px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.frow.empty b{font-weight:400;color:var(--mid);}
+.fgo{flex:none;font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px;border:1px solid var(--line);border-radius:999px;}
+.frow:hover .fgo{border-color:var(--ink);}
+.frow:active .fth{transform:scale(.96);transition:transform .12s var(--ease);}
+.plate:active{transform:scale(.97);transition-duration:.12s;}
 @keyframes pop{from{opacity:0;transform:scale(.85);}to{opacity:1;transform:none;}}
-.fitlist div{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);}
-.fitlist div:first-child{border-top:1px solid var(--line);}
 .saved{margin-top:56px;}
 .saved h3{font-size:clamp(44px,8vw,96px);margin-bottom:18px;}
 .fitcard{padding:18px 0;border-top:1px solid var(--line);animation:cardIn .7s var(--ease) both;animation-delay:calc(var(--i,0) * 60ms);}
 .fitcard .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
 .fitcard .nm{font-size:22px;font-weight:500;letter-spacing:-.02em;}
 .thumbs{display:flex;gap:8px;margin:12px 0 14px;}
-.thumbs span{width:64px;height:80px;background:var(--tile);border-radius:3px;display:flex;align-items:center;justify-content:center;}
+.thumbs span{width:64px;height:80px;background:var(--tile);border-radius:6px;display:flex;align-items:center;justify-content:center;}
 .thumbs img{width:80%;height:80%;object-fit:contain;}
 .acts{display:flex;gap:8px;flex-wrap:wrap;}
 .acts .pill{height:34px;padding:0 14px;font-size:10px;}
@@ -338,10 +368,12 @@ input[type=range]{width:100%;accent-color:#0b0b0c;}
       <div class="hero2" style="min-height:clamp(200px,32vw,380px)">
         <span class="cjk">着こなし</span>
         <h1 class="display metal">Fits</h1>
-        <div class="meta"><p>Tap a slot on the stand to choose a piece. Shuffle favours what you haven’t worn lately.</p></div>
+        <div class="meta"><p>Tap a plate on the board to choose a piece. Shuffle favours what you haven’t worn lately.</p></div>
       </div>
       <div class="fitgrid">
-        <div class="fitstage" id="fitstage"><div class="stage3d" id="fitStage3d"></div></div>
+        <div class="fitstage" id="fitstage"><div class="stage3d" id="fitStage3d"></div>
+          <span class="corner c1 mono mid" id="fitCount">00 / 05</span><span class="corner c2 cjk">一揃い</span><span class="corner c3 mono mid">Fit board</span>
+        </div>
         <div>
           <span class="mono mid">Current fit</span>
           <div class="fitlist" id="fitlist" style="margin-top:12px"></div>
@@ -444,12 +476,18 @@ var OLDCAT={tee:"top",jacket:"outer",pants:"bottom",shorts:"bottom",cap:"head",w
 var FILTERS=[{id:"all",label:"All"},{id:"top",label:"Tops"},{id:"hoodie",label:"Hoodies"},{id:"outer",label:"Outerwear"},{id:"bottom",label:"Bottoms"},{id:"shoes",label:"Shoes"},{id:"head",label:"Headwear"},{id:"jewelry",label:"Jewelry"},{id:"other",label:"Other"},{id:"fav",label:"✦ Favourites"}];
 function normItems(){items.forEach(function(i){if(OLDCAT[i.cat])i.cat=OLDCAT[i.cat];if(i.cat==="top"&&!i.hoodieChecked){i.hoodieChecked=1;if(/hood(ie|y)/i.test(i.name||""))i.cat="hoodie";}if(!CATS.some(function(c){return c.id===i.cat;}))i.cat="other";});}
 var COLORS=[["black",[22,22,22]],["white",[240,240,240]],["grey",[128,128,128]],["silver",[192,198,202]],["navy",[30,40,85]],["blue",[50,100,200]],["aqua",[110,200,205]],["red",[200,30,40]],["green",[40,120,70]],["olive",[100,100,50]],["brown",[110,70,40]],["cream",[225,215,185]],["pink",[230,150,180]],["yellow",[230,200,50]],["orange",[230,120,40]],["purple",[110,60,150]]];
+/* the fit board: a flat-lay composition, positions in % of the board */
 var SLOTS=[
-  {id:"head",group:"head",label:"Headwear",box:{l:30,t:-3,w:40,h:15},z:4},
-  {id:"top",group:"top",label:"Top",box:{l:8,t:13,w:84,h:34},z:3},
-  {id:"bottom",group:"bottom",label:"Bottom",box:{l:14,t:41,w:72,h:37},z:2},
-  {id:"shoes",group:"shoes",label:"Shoes",box:{l:16,t:79,w:68,h:20},z:2},
-  {id:"acc",group:"acc",label:"Jewelry",box:{l:-30,t:40,w:34,h:18},z:5}
+  {id:"head",group:"head",label:"Headwear",box:{l:36,t:6,w:28,h:16},z:4,
+    icon:'<path d="M9 31c0-9 6.7-16 15-16s15 7 15 16"/><path d="M5 31h31.5c3.6 0 6.5 1.6 6.5 3.5H9.5"/><path d="M24 15v-2.5"/><path d="M17 17.5c1.6 4 2.4 8.5 2.4 13.5"/>'},
+  {id:"top",group:"top",label:"Top",box:{l:17,t:21,w:66,h:32},z:3,
+    icon:'<path d="M18 8 8.5 13 4 23l6.5 3 3-5.5V41h21V20.5l3 5.5 6.5-3-4.5-10L30 8c-1 3-3.4 5-6 5s-5-2-6-5Z"/>'},
+  {id:"bottom",group:"bottom",label:"Bottom",box:{l:27,t:50,w:46,h:30},z:2,
+    icon:'<path d="M14 6h20l3.5 36h-8.5L24 18.5 19 42h-8.5Z"/><path d="M14 11h20"/>'},
+  {id:"shoes",group:"shoes",label:"Shoes",box:{l:28,t:78,w:44,h:16},z:2,
+    icon:'<path d="M5 31c0-4.5 1.8-9.5 4-12l6.5 3.5 6-2.5c3 5 9.5 8.5 18.5 9.5 3 .3 5 2.2 5 4.5v3H5Z"/><path d="M5 35.5h40"/><path d="M15 25l2-1.5M18.5 27l2-1.5"/>'},
+  {id:"acc",group:"acc",label:"Jewelry",box:{l:75,t:33,w:19,h:17},z:5,round:true,
+    icon:'<circle cx="24" cy="29" r="11"/><circle cx="24" cy="29" r="7.5"/><path d="M19 14.5 24 8l5 6.5-5 4Z"/>'}
 ];
 var user=null,items=[],fits=[],filter="all",query="",sortBy="new",cur={},openId=null;
 var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);};
@@ -793,7 +831,7 @@ function tab(which){
     else{$("#tabFits").setAttribute("aria-current","page");$("#tabCloset").removeAttribute("aria-current");}
     moveBar();$("#main").scrollTop=0;
     if(!closet){
-      if(!fitStage)fitStage=stage($("#fitStage3d"),"halo",{slot:"fits",base:true,dist:7.4,seed:5,spin:.25,scale:1.25});
+      if(!fitStage)fitStage=stage($("#fitStage3d"),"halo",{slot:"fits",base:true,dist:7.4,seed:5,spin:.2,scale:.82});
       if(!Object.keys(cur).length)shuffle();else renderFit();renderSaved();
     }else render();
   });
@@ -977,20 +1015,29 @@ function weightedPick(group){
 }
 function shuffle(){cur={};SLOTS.forEach(function(s){var id=weightedPick(s.group);if(id)cur[s.id]=id;});renderFit();}
 function renderFit(){
-  var body='<svg viewBox="0 0 200 360" aria-hidden="true"><defs><linearGradient id="mq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#e4e6e7"/><stop offset="1" stop-color="#cfd2d4"/></linearGradient></defs><g fill="url(#mq)" stroke="#d3d5d7" stroke-width="1">'+
-    '<ellipse cx="100" cy="32" rx="15" ry="19"/><rect x="94" y="48" width="12" height="14"/><path d="M60 64 Q100 54 140 64 L148 152 Q100 172 52 152Z"/>'+
-    '<path d="M60 64 L38 152 L47 156 L68 84Z"/><path d="M140 64 L162 152 L153 156 L132 84Z"/><path d="M58 150 L142 150 L136 332 L106 332 L100 192 L94 332 L64 332Z"/>'+
-    '<ellipse cx="100" cy="348" rx="46" ry="8"/></g></svg>';
-  var slots=SLOTS.map(function(s){
-    var it=cur[s.id]?byId(cur[s.id]):null,b=s.box;
-    return '<button class="slot'+(it?" filled":"")+'" type="button" data-slot="'+s.id+'" aria-label="'+s.label+(it?": "+esc(it.name):": empty")+'" style="left:'+b.l+'%;top:'+b.t+'%;width:'+b.w+'%;height:'+b.h+'%;z-index:'+s.z+'">'+
-      (it?'<img alt="" src="'+it.img+'">':'<span class="mono" style="font-size:10px">'+s.label+'</span>')+'</button>';
+  var n=0;
+  var plates=SLOTS.map(function(s,i){
+    var it=cur[s.id]?byId(cur[s.id]):null,b=s.box;if(it)n++;
+    return '<button class="plate'+(it?" filled":"")+(s.round?" round":"")+'" type="button" data-slot="'+s.id+'" aria-label="'+s.label+(it?": "+esc(it.name):": choose a piece")+'" '+
+      'style="left:'+b.l+'%;top:'+b.t+'%;width:'+b.w+'%;height:'+b.h+'%;z-index:'+s.z+';--d:'+(i*70)+'ms">'+
+      '<span class="pno mono">'+num(i+1)+'</span>'+
+      (it?'<img alt="" src="'+it.img+'">'
+         :'<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">'+s.icon+'</svg><span class="plbl mono">'+s.label+'</span>')+
+      '</button>';
   }).join("");
-  var old=$("#fitstage").querySelector(".mannequin");if(old)old.remove();
-  $("#fitstage").insertAdjacentHTML("beforeend",'<div class="mannequin">'+body+slots+'</div>');
-  var rows=SLOTS.filter(function(s){return cur[s.id]&&byId(cur[s.id]);}).map(function(s){var it=byId(cur[s.id]);return '<div><span>'+esc(it.name)+'</span><span class="mono mid">'+s.label+'</span></div>';});
-  $("#fitlist").innerHTML=rows.length?rows.join(""):'<div><span class="mid">Add a few pieces to build a fit.</span></div>';
+  var old=$("#fitstage").querySelector(".board");if(old)old.remove();
+  $("#fitstage").insertAdjacentHTML("beforeend",'<div class="board">'+plates+'</div>');
+  $("#fitCount").textContent=num(n)+" / "+num(SLOTS.length);
+  /* every slot listed: filled ones with their piece, empty ones invite a choice */
+  $("#fitlist").innerHTML=SLOTS.map(function(s,i){
+    var it=cur[s.id]?byId(cur[s.id]):null;
+    return '<button class="frow'+(it?"":" empty")+'" type="button" data-slot="'+s.id+'">'+
+      '<span class="fth">'+(it?'<img alt="" src="'+it.img+'">':'<svg viewBox="0 0 48 48" aria-hidden="true">'+s.icon+'</svg>')+'</span>'+
+      '<span class="ftx"><span class="mono mid">'+num(i+1)+' · '+s.label+'</span><b>'+(it?esc(it.name):"Choose a piece")+'</b></span>'+
+      '<span class="fgo" aria-hidden="true">'+(it?"Change":"+")+'</span></button>';
+  }).join("");
 }
+$("#fitlist").addEventListener("click",function(e){var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);});
 $("#fitstage").addEventListener("click",function(e){var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);});
 $("#shuffle").addEventListener("click",shuffle);
 $("#saveFit").addEventListener("click",function(){

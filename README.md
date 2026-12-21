@@ -89,3 +89,11 @@ Bump `<meta name="stock-build" content="...">` in `index.html` with every releas
 push `main`. Installed copies check for a new build on launch and whenever they come back
 to the front, and reload into it (postponed while the add screen or a menu is open).
 
+## Fits board
+
+A flat-lay "fit board" instead of a mannequin: five plates (headwear, top, bottom, shoes,
+jewelry) laid out like a lookbook over a small, faint chrome knot. Empty plates are white
+tiles with a hairline chrome edge, a numbered corner and a fine-line icon; filled plates
+show the cutout on a soft contact shadow. The Current fit list shows all five slots with
+thumbnails; tap a row or a plate to choose or change a piece.
+
