@@ -163,3 +163,17 @@ behind (icon-512 with multiply), every piece at its `boxOf()` place with a soft 
 STOCK mark and date on top, the fit name and a head-to-toe piece list below. The preview
 step exists because iOS only opens the share sheet from a direct tap.
 
+## Add several at once
+
+The photo picker allows multiple photos, and Paste cutout / a paste takes every image on the
+clipboard. `startBatch()` queues them: each is reviewed in turn ("2 of 3" on the preview,
+**Add & next**, **Skip this one**); the last one gets **Add to closet** and flies into the
+grid as usual, with a toast counting the pieces actually added.
+
+## Rarely worn
+
+A "Rarely worn" filter chip appears once any piece has gone 60+ days without a logged wear,
+counted from its last wear or, if never worn, from when it was added (`idleDays()`), so new
+pieces are never flagged. Sorted longest-idle first; cards show "Last worn 3mo ago" /
+"Never worn".
+
