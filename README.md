@@ -100,3 +100,15 @@ tiles with a hairline chrome edge, a numbered corner and a fine-line icon; fille
 show the cutout on a soft contact shadow. The Current fit list shows all five slots with
 thumbnails; tap a row or a plate to choose or change a piece.
 
+## Dark mode
+
+Menu → Appearance: Auto (follows the phone), Light or Dark; saved on the device and applied
+before first paint. All colours are CSS variables on `:root`; the dark set lives in
+`html[data-theme=dark]` (and the Auto media query). Light mode values are unchanged.
+
+## 3D that doesn't vanish
+
+iOS drops WebGL contexts when the app is backgrounded or memory is tight, which left blank
+spaces where the chrome objects were. Each `stage()` handle now rebuilds its object in a
+fresh context when the old one is lost (checked every frame and on return to the app).
+
