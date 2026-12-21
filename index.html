@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22a">
+<meta name="stock-build" content="2026-12-22b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -238,6 +238,11 @@ input[type=range]{width:100%;accent-color:var(--ink);}
 /* current fit list */
 .frow{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line);text-align:left;}
 .frow:first-child{border-top:1px solid var(--line);}
+.fwrap{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);}
+.fwrap .frow{flex:1;border-bottom:0;}
+.fx{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:16px;line-height:1;color:var(--mid);display:flex;align-items:center;justify-content:center;}
+.fx:hover{border-color:var(--ink);color:var(--ink);}
+.frow.layer.empty .fth{background:none;border:1px dashed var(--line);}
 .fth{flex:none;width:52px;height:64px;border-radius:6px;background:var(--tile);display:flex;align-items:center;justify-content:center;}
 .fth img{width:84%;height:84%;object-fit:contain;}
 .fth svg{width:26px;height:26px;fill:none;stroke:var(--soft);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;}
@@ -495,15 +500,20 @@ function normItems(){items.forEach(function(i){if(OLDCAT[i.cat])i.cat=OLDCAT[i.c
 var COLORS=[["black",[22,22,22]],["white",[240,240,240]],["grey",[128,128,128]],["silver",[192,198,202]],["navy",[30,40,85]],["blue",[50,100,200]],["aqua",[110,200,205]],["red",[200,30,40]],["green",[40,120,70]],["olive",[100,100,50]],["brown",[110,70,40]],["cream",[225,215,185]],["pink",[230,150,180]],["yellow",[230,200,50]],["orange",[230,120,40]],["purple",[110,60,150]]];
 /* the fit board: a flat-lay composition, positions in % of the board */
 var SLOTS=[
-  {id:"head",group:"head",label:"Headwear",box:{l:36,t:6,w:28,h:16},z:4,
+  {id:"head",group:"head",label:"Headwear",box:{l:36,t:6,w:28,h:16},z:6,
     icon:'<path d="M9 31c0-9 6.7-16 15-16s15 7 15 16"/><path d="M5 31h31.5c3.6 0 6.5 1.6 6.5 3.5H9.5"/><path d="M24 15v-2.5"/><path d="M17 17.5c1.6 4 2.4 8.5 2.4 13.5"/>'},
-  {id:"top",group:"top",label:"Top",box:{l:17,t:21,w:66,h:32},z:3,
+  {id:"top",group:"top",pref:"top",label:"Top",box:{l:17,t:21,w:66,h:32},z:5,
     icon:'<path d="M18 8 8.5 13 4 23l6.5 3 3-5.5V41h21V20.5l3 5.5 6.5-3-4.5-10L30 8c-1 3-3.4 5-6 5s-5-2-6-5Z"/>'},
+  /* optional layers: only on the board once chosen; listed under the board to add */
+  {id:"mid",group:"top",pref:"hoodie",layer:true,label:"Mid layer",hint:"Add a hoodie or knit",z:4,
+    icon:'<path d="M17 9c0-3 3-5 7-5s7 2 7 5"/><path d="M17 9 8 14 4 25l6 2.5 3-5V42h22V21.5l3 5 6-2.5-4-11-9-4c-1.5 4-4 5.5-7 5.5s-5.5-1.5-7-5.5Z"/><path d="M21 33h6"/>'},
+  {id:"outer",group:"top",pref:"outer",layer:true,label:"Outer layer",hint:"Add a jacket or coat",z:3,
+    icon:'<path d="M17 6 8 11 4 24l6 2V43h11V14l3 6 3-6v29h11V26l6-2-4-13-9-5-7 8Z"/><path d="M21 30h-4M31 30h-4"/>'},
   {id:"bottom",group:"bottom",label:"Bottom",box:{l:27,t:50,w:46,h:30},z:2,
     icon:'<path d="M14 6h20l3.5 36h-8.5L24 18.5 19 42h-8.5Z"/><path d="M14 11h20"/>'},
   {id:"shoes",group:"shoes",label:"Shoes",box:{l:28,t:78,w:44,h:16},z:2,
     icon:'<path d="M5 31c0-4.5 1.8-9.5 4-12l6.5 3.5 6-2.5c3 5 9.5 8.5 18.5 9.5 3 .3 5 2.2 5 4.5v3H5Z"/><path d="M5 35.5h40"/><path d="M15 25l2-1.5M18.5 27l2-1.5"/>'},
-  {id:"acc",group:"acc",label:"Jewelry",box:{l:75,t:33,w:19,h:17},z:5,round:true,
+  {id:"acc",group:"acc",label:"Jewelry",box:{l:75,t:33,w:19,h:17},z:7,round:true,
     icon:'<circle cx="24" cy="29" r="11"/><circle cx="24" cy="29" r="7.5"/><path d="M19 14.5 24 8l5 6.5-5 4Z"/>'}
 ];
 var user=null,items=[],fits=[],filter="all",query="",sortBy="new",cur={},openId=null;
@@ -1141,11 +1151,43 @@ function weightedPick(group){
   for(var k=0;k<p.length;k++){r-=w[k];if(r<=0)return p[k].id;}
   return p[p.length-1].id;
 }
-function shuffle(){cur={};SLOTS.forEach(function(s){var id=weightedPick(s.group);if(id)cur[s.id]=id;});renderFit();}
+/* shuffle: a base top, and sometimes a mid and/or outer layer when the closet has them */
+function pickFrom(pred,not){
+  var p=items.filter(function(i){return pred(i)&&not.indexOf(i.id)<0;});
+  if(!p.length)return null;
+  var w=p.map(function(i){var days=i.lastWorn?Math.min(60,Math.round((new Date(today())-new Date(i.lastWorn))/864e5)):60;return 1+days/10;});
+  var tot=w.reduce(function(a,b){return a+b;},0),r=Math.random()*tot;
+  for(var k=0;k<p.length;k++){r-=w[k];if(r<=0)return p[k].id;}
+  return p[p.length-1].id;
+}
+function shuffle(){
+  cur={};var used=[],isCat=function(c){return function(i){return i.cat===c;};};
+  SLOTS.forEach(function(s){
+    var id=null;
+    if(s.id==="top")id=pickFrom(isCat("top"),used)||pickFrom(function(i){return catOf(i.cat).group==="top"&&i.cat!=="outer";},used);
+    else if(s.id==="mid"){if(Math.random()<.4)id=pickFrom(isCat("hoodie"),used);}
+    else if(s.id==="outer"){if(Math.random()<.5)id=pickFrom(isCat("outer"),used);}
+    else id=weightedPick(s.group);
+    if(id){cur[s.id]=id;used.push(id);}
+  });
+  renderFit();
+}
+/* layered torso: the jacket lies at the back, offset left; each layer above it steps right */
+function boxOf(s){
+  var m=!!(cur.mid&&byId(cur.mid)),o=!!(cur.outer&&byId(cur.outer));
+  var L=m&&o?{outer:{l:6,t:18,w:58,h:34},mid:{l:20,t:21,w:57,h:32},top:{l:34,t:25,w:56,h:30}}
+       :o?{outer:{l:9,t:19,w:60,h:35},top:{l:32,t:24,w:58,h:31}}
+       :m?{mid:{l:9,t:19,w:60,h:35},top:{l:32,t:24,w:58,h:31}}:null;
+  if(L&&L[s.id])return L[s.id];
+  if(L&&s.id==="acc")return {l:4,t:56,w:18,h:15};
+  return s.box;
+}
 function renderFit(){
-  var n=0;
+  var n=0,shown=0;
   var plates=SLOTS.map(function(s,i){
-    var it=cur[s.id]?byId(cur[s.id]):null,b=s.box;if(it)n++;
+    var it=cur[s.id]?byId(cur[s.id]):null,b=boxOf(s);if(it)n++;
+    if(s.layer&&!it)return "";
+    shown++;
     return '<button class="plate'+(it?" filled":"")+(s.round?" round":"")+'" type="button" data-slot="'+s.id+'" aria-label="'+s.label+(it?": "+esc(it.name):": choose a piece")+'" '+
       'style="left:'+b.l+'%;top:'+b.t+'%;width:'+b.w+'%;height:'+b.h+'%;z-index:'+s.z+';--d:'+(i*70)+'ms">'+
       '<span class="pno mono">'+num(i+1)+'</span>'+
@@ -1155,17 +1197,21 @@ function renderFit(){
   }).join("");
   var old=$("#fitstage").querySelector(".board");if(old)old.remove();
   $("#fitstage").insertAdjacentHTML("beforeend",'<div class="board">'+plates+'</div>');
-  $("#fitCount").textContent=num(n)+" / "+num(SLOTS.length);
+  $("#fitCount").textContent=num(n)+" / "+num(shown);
   /* every slot listed: filled ones with their piece, empty ones invite a choice */
   $("#fitlist").innerHTML=SLOTS.map(function(s,i){
     var it=cur[s.id]?byId(cur[s.id]):null;
-    return '<button class="frow'+(it?"":" empty")+'" type="button" data-slot="'+s.id+'">'+
+    var row='<button class="frow'+(it?"":" empty")+(s.layer?" layer":"")+'" type="button" data-slot="'+s.id+'">'+
       '<span class="fth">'+(it?'<img alt="" src="'+thumbOf(it)+'">':'<svg viewBox="0 0 48 48" aria-hidden="true">'+s.icon+'</svg>')+'</span>'+
-      '<span class="ftx"><span class="mono mid">'+num(i+1)+' · '+s.label+'</span><b>'+(it?esc(it.name):"Choose a piece")+'</b></span>'+
+      '<span class="ftx"><span class="mono mid">'+num(i+1)+' · '+s.label+'</span><b>'+(it?esc(it.name):(s.hint||"Choose a piece"))+'</b></span>'+
       '<span class="fgo" aria-hidden="true">'+(it?"Change":"+")+'</span></button>';
+    return s.layer&&it?'<div class="fwrap">'+row+'<button class="fx" type="button" data-clear="'+s.id+'" aria-label="Remove '+s.label.toLowerCase()+'">×</button></div>':row;
   }).join("");
 }
-$("#fitlist").addEventListener("click",function(e){var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);});
+$("#fitlist").addEventListener("click",function(e){
+  var x=e.target.closest("[data-clear]");if(x){delete cur[x.dataset.clear];renderFit();return;}
+  var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);
+});
 $("#fitstage").addEventListener("click",function(e){var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);});
 $("#shuffle").addEventListener("click",shuffle);
 $("#saveFit").addEventListener("click",function(){
@@ -1211,11 +1257,12 @@ $("#scrim").addEventListener("click",closeSheet);
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(!$("#sheet").hidden)closeSheet();else if(!$("#detail").hidden)closeDetail(false);else if(!$("#add").hidden)closeAdd();});
 function openPicker(slotId){
   var s=SLOTS.filter(function(x){return x.id===slotId;})[0],list=items.filter(function(i){return catOf(i.cat).group===s.group;});
+  if(s.pref)list=list.filter(function(i){return i.cat===s.pref;}).concat(list.filter(function(i){return i.cat!==s.pref;}));
   openSheet('<h4 class="display metal">'+s.label+'</h4><div class="pgrid">'+
-    '<button class="pitem" type="button" data-pick="" aria-pressed="'+(!cur[slotId])+'"><div class="pic"></div><small>None</small></button>'+
+    '<button class="pitem" type="button" data-pick="" aria-pressed="'+(!cur[slotId])+'"><div class="pic"></div><small>'+(s.layer?"No layer":"None")+'</small></button>'+
     list.map(function(i){return '<button class="pitem" type="button" data-pick="'+i.id+'" aria-pressed="'+(cur[slotId]===i.id)+'"><div class="pic"><img alt="" src="'+thumbOf(i)+'" decoding="async"></div><small>'+esc(i.name)+'</small></button>';}).join("")+'</div>'+
     (list.length?"":'<p class="note">Nothing in '+s.label.toLowerCase()+' yet. Add a piece and set its type.</p>'));
-  $("#sheet").querySelector(".pgrid").addEventListener("click",function(e){var b=e.target.closest("[data-pick]");if(!b)return;if(b.dataset.pick)cur[slotId]=b.dataset.pick;else delete cur[slotId];closeSheet();renderFit();});
+  $("#sheet").querySelector(".pgrid").addEventListener("click",function(e){var b=e.target.closest("[data-pick]");if(!b)return;if(b.dataset.pick){var pid=b.dataset.pick;["top","mid","outer"].forEach(function(k){if(k!==slotId&&cur[k]===pid)delete cur[k];});cur[slotId]=pid;}else delete cur[slotId];closeSheet();renderFit();});
 }
 $("#menuBtn").addEventListener("click",function(){
   openSheet('<h4 class="display metal">@'+esc(user)+'</h4><div class="stack">'+

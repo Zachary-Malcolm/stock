@@ -124,3 +124,14 @@ On iPhone: Photos → touch and hold the piece → Copy, then **Paste cutout** o
 background is detected (transparent border + >4% clear pixels) and its own edge is used at
 full resolution; the app's colour-based cutout is skipped. Refine still works on top of it.
 
+## Layered fits
+
+The torso has up to three layers: Top (base, always on the board), Mid layer (hoodie/knit)
+and Outer layer (jacket/coat), both optional (`layer:true` in SLOTS). Empty layers are left
+off the board and listed under it ("Add a hoodie or knit" / "Add a jacket or coat"); a filled
+layer gets a × in the list. `boxOf()` lays the torso out like a flat-lay: the outer layer at
+the back offset left, each layer above stepping right, Jewelry moving to the lower left.
+Pickers list the matching type first; choosing a piece already in another torso layer moves it.
+Shuffle picks a tee as the base and sometimes adds a hoodie (40%) and/or a jacket (50%).
+Saved fits store whatever slots are filled, so older fits load as before (their top = base).
+
