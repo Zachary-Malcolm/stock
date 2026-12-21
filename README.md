@@ -72,7 +72,10 @@ copy is only the code. Keep a backup now and then (menu → Download backup).
 
 ## Feel and polish
 
-- New closets start empty with a designed first-run screen (no demo pieces).
+- New closets start empty with a designed first-run screen (no demo pieces). Closets made
+  earlier have the 7 demo pieces removed once (matched as the burst they were created in).
+- Types: Top, Hoodie, Outerwear, Bottom, Shoes, Headwear, Jewelry, Other. Pieces under Top
+  with "hoodie" in the name move to Hoodie once.
 - Cutouts are 900px, cut from the full-resolution photo with a smoothly scaled mask.
 - Everything tappable presses in slightly; no tap flash, no double-tap zoom delay.
 - Swipe down from the top of a piece or a menu to close it; swipe left/right on the
