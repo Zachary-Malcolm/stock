@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22b">
+<meta name="stock-build" content="2026-12-22c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -234,6 +234,16 @@ input[type=range]{width:100%;accent-color:var(--ink);}
 .plate.filled::after{content:"";position:absolute;left:18%;right:18%;bottom:2%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,22,26,.16),transparent);z-index:-1;}
 .plate.filled .pno{opacity:0;}
 .plate img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.14));pointer-events:none;animation:pop .6s var(--ease) both;}
+/* layers hidden: the outermost piece alone, the layers under it in two small windows */
+.plate.filled.mini{background:var(--plate-bg) padding-box,var(--plate-edge) border-box;border:1px solid transparent;border-radius:9px;padding:8%;
+  box-shadow:0 1px 0 var(--plate-hi) inset,0 8px 18px -12px var(--shadow);}
+.plate.filled.mini::after{display:none;}
+.plate.mini img{position:absolute;left:12%;top:12%;width:76%;height:76%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2));}
+.board.still .plate,.board.still .plate img{animation:none;}
+.lyrbtn{position:absolute;right:12px;bottom:9px;z-index:9;height:26px;padding:0 11px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.72);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mid);transition:border-color .2s,color .2s;}
+.lyrbtn:hover{border-color:var(--ink);color:var(--ink);}
+.lyrbtn:active{transform:scale(.96);}
 @keyframes plateIn{from{opacity:0;transform:translateY(10px) scale(.97);}to{opacity:1;transform:none;}}
 /* current fit list */
 .frow{display:flex;align-items:center;gap:14px;width:100%;padding:10px 0;border-bottom:1px solid var(--line);text-align:left;}
@@ -395,6 +405,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
       <div class="fitgrid">
         <div class="fitstage" id="fitstage"><div class="stage3d" id="fitStage3d"></div>
           <span class="corner c1 mono mid" id="fitCount">00 / 05</span><span class="corner c2 cjk">一揃い</span><span class="corner c3 mono mid">Fit board</span>
+          <button class="lyrbtn mono" id="lyrBtn" type="button" hidden>Hide layers</button>
         </div>
         <div>
           <span class="mono mid">Current fit</span>
@@ -1173,7 +1184,17 @@ function shuffle(){
   renderFit();
 }
 /* layered torso: the jacket lies at the back, offset left; each layer above it steps right */
+var layersHidden=false;try{layersHidden=localStorage.getItem("stock:layersHidden")==="1";}catch(e){}
+function torsoOn(){return ["outer","mid","top"].filter(function(k){return cur[k]&&byId(cur[k]);});}
+function hiding(){return layersHidden&&torsoOn().length>1;}
 function boxOf(s){
+  if(hiding()){
+    var ord=torsoOn(),at=ord.indexOf(s.id);
+    if(at===0)return {l:12,t:21,w:62,h:32};
+    if(at===1)return {l:77,t:24,w:18,h:15};
+    if(at===2)return {l:80,t:41.5,w:12,h:10};
+    if(s.id==="acc")return {l:4,t:56,w:18,h:15};
+  }
   var m=!!(cur.mid&&byId(cur.mid)),o=!!(cur.outer&&byId(cur.outer));
   var L=m&&o?{outer:{l:6,t:18,w:58,h:34},mid:{l:20,t:21,w:57,h:32},top:{l:34,t:25,w:56,h:30}}
        :o?{outer:{l:9,t:19,w:60,h:35},top:{l:32,t:24,w:58,h:31}}
@@ -1182,13 +1203,24 @@ function boxOf(s){
   if(L&&s.id==="acc")return {l:4,t:56,w:18,h:15};
   return s.box;
 }
+var fitStill=false;
+/* the board morphs between the two views: each torso plate flies to its new box */
+function nameBoard(on){[].forEach.call(document.querySelectorAll("#fitstage .plate"),function(p){p.style.viewTransitionName=on?"fp-"+p.dataset.slot:"";});}
+function toggleLayers(){
+  layersHidden=!hiding();try{localStorage.setItem("stock:layersHidden",layersHidden?"1":"");}catch(e){}
+  nameBoard(true);
+  var t=vt(function(){fitStill=true;renderFit();fitStill=false;nameBoard(true);});
+  var done=function(){nameBoard(false);};
+  if(t)t.finished.then(done,done);else done();
+}
 function renderFit(){
   var n=0,shown=0;
   var plates=SLOTS.map(function(s,i){
     var it=cur[s.id]?byId(cur[s.id]):null,b=boxOf(s);if(it)n++;
     if(s.layer&&!it)return "";
     shown++;
-    return '<button class="plate'+(it?" filled":"")+(s.round?" round":"")+'" type="button" data-slot="'+s.id+'" aria-label="'+s.label+(it?": "+esc(it.name):": choose a piece")+'" '+
+    var mini=hiding()&&torsoOn().indexOf(s.id)>0;
+    return '<button class="plate'+(it?" filled":"")+(mini?" mini":"")+(s.round?" round":"")+'" type="button" data-slot="'+s.id+'" aria-label="'+s.label+(it?": "+esc(it.name):": choose a piece")+'" '+
       'style="left:'+b.l+'%;top:'+b.t+'%;width:'+b.w+'%;height:'+b.h+'%;z-index:'+s.z+';--d:'+(i*70)+'ms">'+
       '<span class="pno mono">'+num(i+1)+'</span>'+
       (it?'<img alt="" src="'+it.img+'">'
@@ -1196,7 +1228,8 @@ function renderFit(){
       '</button>';
   }).join("");
   var old=$("#fitstage").querySelector(".board");if(old)old.remove();
-  $("#fitstage").insertAdjacentHTML("beforeend",'<div class="board">'+plates+'</div>');
+  $("#fitstage").insertAdjacentHTML("beforeend",'<div class="board'+(fitStill?" still":"")+'">'+plates+'</div>');
+  var lb=$("#lyrBtn");lb.hidden=torsoOn().length<2;lb.textContent=hiding()?"Show layers":"Hide layers";
   $("#fitCount").textContent=num(n)+" / "+num(shown);
   /* every slot listed: filled ones with their piece, empty ones invite a choice */
   $("#fitlist").innerHTML=SLOTS.map(function(s,i){
@@ -1212,7 +1245,10 @@ $("#fitlist").addEventListener("click",function(e){
   var x=e.target.closest("[data-clear]");if(x){delete cur[x.dataset.clear];renderFit();return;}
   var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);
 });
-$("#fitstage").addEventListener("click",function(e){var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);});
+$("#fitstage").addEventListener("click",function(e){
+  if(e.target.closest("#lyrBtn")||e.target.closest(".plate.mini")){toggleLayers();return;}
+  var b=e.target.closest("[data-slot]");if(b)openPicker(b.dataset.slot);
+});
 $("#shuffle").addEventListener("click",shuffle);
 $("#saveFit").addEventListener("click",function(){
   if(!Object.keys(cur).length){toast("Pick a piece first");return;}

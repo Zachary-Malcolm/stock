@@ -135,3 +135,9 @@ Pickers list the matching type first; choosing a piece already in another torso 
 Shuffle picks a tee as the base and sometimes adds a hoodie (40%) and/or a jacket (50%).
 Saved fits store whatever slots are filled, so older fits load as before (their top = base).
 
+**Hide layers.** With two or more torso layers, a "Hide layers" pill sits in the board's
+bottom-right corner. Hidden: the outermost layer alone in the normal top position, the layers
+under it as two small windows on the right (the base layer smallest). Tapping a window or
+"Show layers" brings them back. The plates morph between the two views with a View Transition
+(names set only for the toggle). The choice is remembered (`stock:layersHidden`).
+
