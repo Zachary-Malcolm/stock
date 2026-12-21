@@ -110,9 +110,12 @@ variables in dark mode, so colours read true and cutout edges look as they do on
 
 ## 3D that doesn't vanish
 
-iOS drops WebGL contexts when the app is backgrounded or memory is tight, which left blank
-spaces where the chrome objects were. Each `stage()` handle now rebuilds its object in a
-fresh context when the old one is lost (checked every frame and on return to the app).
+iOS allows only a few WebGL contexts per page, silently evicts the oldest, and drops them under
+memory pressure, which blanked the chrome after a few page changes. The app now has ONE shared
+WebGL renderer (`gl3()`); each stage renders through it into a viewport and copies the frame
+into its own 2D canvas, so only one context ever exists and a canvas keeps its last picture.
+If the context is lost or restored, `rebuildGL()` makes a new one and every live stage rebuilds
+into the same canvas at the same spin angle (no visible pop). Reflection maps are shared too.
 
 ## Apple cutouts
 

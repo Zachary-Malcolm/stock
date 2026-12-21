@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-21g">
+<meta name="stock-build" content="2026-12-22a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -676,24 +676,41 @@ function tintOf(name){
   return null;
 }
 var NOSTAGE={dispose:function(){},release:function(cb){if(cb)cb();},settle:function(cb){cb();},setPiece:function(){}};
-/* one WebGL renderer per screen slot, kept for the whole session: no context churn,
-   shaders compile once, and reflection maps are cached per tint */
-var POOL={},detailEl=null,addEl=null;
+/* ONE WebGL context for the whole app. iOS evicts the oldest context once a page holds a few
+   and drops them under memory pressure: that blanked the chrome after some page changes.
+   Every stage renders through this one renderer and copies its frame into its own 2D canvas,
+   which keeps its last picture even if the GPU context goes; the context is then rebuilt. */
+var GL=null,LIVE={},detailEl=null,addEl=null,glFixT=0;
 function overlayUp(){detailEl=detailEl||$("#detail");addEl=addEl||$("#add");return !detailEl.hidden||!addEl.hidden;}
-function pooled(slot){
-  if(POOL[slot])return POOL[slot];
+function gl3(){
+  if(GL)return GL;
   var r=new THREE.WebGLRenderer({antialias:true,alpha:true});
   r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;
-  r.domElement.addEventListener("webglcontextlost",function(e){e.preventDefault();},false);
-  return (POOL[slot]={r:r,envs:{},keys:[],pr:Math.min(window.devicePixelRatio||1,1.75),live:null});
+  r.setPixelRatio(1);r.setSize(64,64,false);
+  var c=r.domElement,G={r:r,envs:{},keys:[],pr:GL_PR,W:64,H:64,lost:false};
+  c.addEventListener("webglcontextlost",function(e){e.preventDefault();G.lost=true;if(GL===G)fixGL(350);},false);
+  c.addEventListener("webglcontextrestored",function(){if(GL===G)fixGL(0);},false);
+  return (GL=G);
 }
-function envFor(p,tint){
+var GL_PR=Math.min(window.devicePixelRatio||1,1.75);
+function fixGL(ms){clearTimeout(glFixT);glFixT=setTimeout(rebuildGL,ms);}
+function rebuildGL(){
+  if(document.hidden)return;           /* finish when the app is back on screen */
+  var old=GL;GL=null;
+  if(old){try{old.r.dispose();}catch(e){}try{old.r.forceContextLoss();}catch(e){}}
+  try{gl3();if(GL.r.getContext().isContextLost())throw 0;}catch(e){GL=null;fixGL(1500);return;}
+  stages.slice().forEach(function(h){if(h.outer)h.outer.rebuild();});
+}
+function fitGL(G,w,h){
+  if(w>G.W||h>G.H){G.W=Math.max(G.W,w);G.H=Math.max(G.H,h);G.r.setSize(G.W,G.H,false);}
+}
+function envFor(G,tint){
   var k=tint?tint.getHexString():"n";
-  if(!p.envs[k]){
-    p.envs[k]=studioEnv(p.r,tint);p.keys.push(k);
-    if(p.keys.length>6){var old=p.keys.shift();p.envs[old].dispose();delete p.envs[old];}
+  if(!G.envs[k]){
+    G.envs[k]=studioEnv(G.r,tint);G.keys.push(k);
+    if(G.keys.length>6){var old=G.keys.shift();G.envs[old].dispose();delete G.envs[old];}
   }
-  return p.envs[k];
+  return G.envs[k];
 }
 /* mounts a spinning chrome object into a container. Renders only while on screen and not covered
    by an overlay (o.base), and drops resolution if frames run long.
@@ -702,17 +719,21 @@ function envFor(p,tint){
 function makeStage(el,kind,o){
   o=o||{};
   if(!el||typeof THREE==="undefined")return NOSTAGE;
-  var pool;try{pool=pooled(o.slot||kind);}catch(e){return NOSTAGE;}
-  if(pool.r.getContext().isContextLost()){dropPool(o.slot||kind);try{pool=pooled(o.slot||kind);}catch(e){return NOSTAGE;}}
-  if(pool.live)pool.live.dispose();
-  var renderer=pool.r,cvs=renderer.domElement,gl=renderer.getContext();
-  el.appendChild(cvs);
-  /* stages holding a garment grow the chrome in from nothing instead of fading the canvas */
-  cvs.style.cssText="display:block;width:100%;height:100%;"+(o.piece?"":"opacity:0;transition:opacity 1.4s cubic-bezier(.22,1,.36,1)");
-  var env=envFor(pool,o.tint),mat=chromeMat(env),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);
+  var G;try{G=gl3();}catch(e){return NOSTAGE;}
+  var slot=o.slot||kind;
+  if(LIVE[slot])LIVE[slot].dispose();
+  var renderer=G.r,warm=!!(o.__cvs&&o.__cvs.parentNode===el);
+  var cvs=warm?o.__cvs:document.createElement("canvas"),ctx2=cvs.getContext("2d"),dw=0,dh=0;o.__cvs=null;
+  if(!warm){
+    el.appendChild(cvs);
+    /* stages holding a garment grow the chrome in from nothing instead of fading the canvas */
+    cvs.style.cssText="display:block;width:100%;height:100%;"+(o.piece?"":"opacity:0;transition:opacity 1.4s cubic-bezier(.22,1,.36,1)");
+  }
+  var env=envFor(G,o.tint),mat=chromeMat(env),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);
   cam.position.set(0,0,o.dist||6.2);
   var obj=buildAsset(kind,mat,o.seed),pivot=new THREE.Group();pivot.add(obj);scene.add(pivot);
   if(o.tilt)obj.rotation.x=o.tilt;
+  if(o.__rot){obj.rotation.y=o.__rot[0];obj.rotation.z=o.__rot[1];o.__rot=null;}
   var gp=new THREE.Group();scene.add(gp);
   var piece=null,pst={held:true,amp:0,puff:0,lit:0,settling:null,frames:0,shown:false,reveal:null};
   var st={alive:true,raf:0,t0:0,last:0,mx:0,my:0,tx:0,ty:0,vis:true,acc:0,n:0,rect:null,spin:o.spin==null?.35:o.spin};
@@ -737,7 +758,13 @@ function makeStage(el,kind,o){
     im.src=url;
   }
   if(o.piece)setPiece(o.piece);
-  function size(){var w=el.clientWidth||1,h=el.clientHeight||1;renderer.setPixelRatio(pool.pr);renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();st.rect=null;placePiece();}
+  /* hidden containers measure 0: keep the last size (and picture) until it is visible again */
+  function size(){
+    var w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+    var nw=Math.max(1,Math.round(w*G.pr)),nh=Math.max(1,Math.round(h*G.pr));
+    if(nw!==dw||nh!==dh){dw=nw;dh=nh;if(cvs.width!==dw||cvs.height!==dh){cvs.width=dw;cvs.height=dh;}}
+    cam.aspect=w/h;cam.updateProjectionMatrix();st.rect=null;placePiece();
+  }
   size();
   function onMove(e){var b=st.rect||(st.rect=el.getBoundingClientRect());st.tx=((e.clientX-b.left)/b.width-.5);st.ty=((e.clientY-b.top)/b.height-.5);}
   function onScroll(){st.rect=null;}
@@ -746,15 +773,16 @@ function makeStage(el,kind,o){
   var io=window.IntersectionObserver?new IntersectionObserver(function(es){st.vis=es[es.length-1].isIntersecting;}):null;if(io)io.observe(el);
   function frame(now){
     if(!st.alive)return;st.raf=requestAnimationFrame(frame);
-    if(!st.t0)st.t0=st.last=now;
+    if(!st.t0){st.t0=warm?now-3000:now;st.last=now;}
     if(document.hidden||!st.vis||!el.offsetParent||(o.base&&overlayUp())){st.last=now;return;}
-    /* iOS drops WebGL when the app is backgrounded or memory is tight: the canvas goes blank.
-       Rebuild this object in a fresh context instead of leaving an empty space. */
-    if(gl.isContextLost()){if(!st.recovering){st.recovering=1;setTimeout(function(){if(h.outer)h.outer.rebuild();},250);}return;}
+    /* context gone: keep showing the last frame; the shared context is rebuilt and this stage with it */
+    if(G!==GL||G.lost)return;
+    if(renderer.getContext().isContextLost()){G.lost=true;fixGL(350);return;}
+    if(!dw)size();if(!dw)return;
     var raw=now-st.last,dt=Math.min(.05,raw/1000);st.last=now;
     /* adaptive resolution: if the average frame runs past ~19ms, render fewer pixels */
     if(raw>0&&raw<100){st.acc+=raw;st.n++;}
-    if(st.n>=40){if(st.acc/st.n>19&&pool.pr>1){pool.pr=Math.max(1,pool.pr-.25);size();}st.acc=0;st.n=0;}
+    if(st.n>=40){if(st.acc/st.n>19&&G.pr>1){G.pr=GL_PR=Math.max(1,G.pr-.25);size();}st.acc=0;st.n=0;}
     var intro=Math.min(1,(now-st.t0)/1400),e=1-Math.pow(1-intro,4);
     st.mx+=(st.tx-st.mx)*.06;st.my+=(st.ty-st.my)*.06;
     if(!reduceMotion){obj.rotation.y+=dt*st.spin;obj.rotation.z+=dt*st.spin*(o.roll||.15);}
@@ -772,7 +800,9 @@ function makeStage(el,kind,o){
     }
     /* reveal: draw the 3D piece in the same frame the photo is hidden */
     if(pst.reveal&&piece){piece.material.colorWrite=true;piece.material.depthWrite=true;pst.shown=true;}
+    fitGL(G,dw,dh);renderer.setViewport(0,0,dw,dh);
     renderer.render(scene,cam);
+    ctx2.clearRect(0,0,dw,dh);ctx2.drawImage(renderer.domElement,0,G.H-dh,dw,dh,0,0,dw,dh);
     if(pst.reveal&&pst.shown){var rv=pst.reveal;pst.reveal=null;pst.held=false;rv();}
     if(!st.shown){st.shown=1;cvs.style.opacity=1;}
     if(piece){
@@ -784,36 +814,30 @@ function makeStage(el,kind,o){
   st.raf=requestAnimationFrame(frame);
   var ro=window.ResizeObserver?new ResizeObserver(size):null;if(ro)ro.observe(el);
   var h={
-    slot:o.slot||kind,
+    slot:slot,cvs:cvs,
+    rot:function(){return [obj.rotation.y,obj.rotation.z];},
     release:function(cb){if(pst.shown){pst.held=false;if(cb)cb();return;}pst.reveal=cb||function(){};},
     /* back to exactly flat and unlit, so the photo can take over invisibly */
     settle:function(cb){if(!piece||pst.frames<2){cb();return;}pst.held=true;pst.settling=cb;st.tx=st.ty=0;},
     setPiece:setPiece,
-    dispose:function(){
+    dispose:function(keep){
       if(!st.alive)return;
       st.alive=false;cancelAnimationFrame(st.raf);
       window.removeEventListener("pointermove",onMove);window.removeEventListener("scroll",onScroll,{capture:true});
       if(ro)ro.disconnect();if(io)io.disconnect();
       dropPiece();scene.traverse(function(c){if(c.geometry)c.geometry.dispose();});mat.dispose();
-      if(cvs.parentNode===el)cvs.remove();
-      if(pool.live===h)pool.live=null;
+      if(!keep&&cvs.parentNode===el){cvs.remove();cvs.width=cvs.height=0;}
+      if(LIVE[slot]===h)LIVE[slot]=null;
       stages=stages.filter(function(x){return x!==h;});
     }
   };
-  pool.live=h;stages.push(h);return h;
+  LIVE[slot]=h;stages.push(h);return h;
 }
-/* stage(): a 3D object that survives context loss. Callers keep one handle; behind it the
-   object is rebuilt in a fresh WebGL context whenever the old one is lost. */
-function dropPool(slot){
-  var pl=POOL[slot];if(!pl)return;
-  try{pl.r.dispose();}catch(e){}
-  if(pl.r.domElement.parentNode)pl.r.domElement.remove();
-  delete POOL[slot];
-}
+/* stage(): the handle callers keep. Behind it the object can be rebuilt in a new context,
+   drawing into the same canvas from the same angle, so a recovery is invisible. */
 function stage(el,kind,o){
   o=o||{};
   var inner=makeStage(el,kind,o);if(inner===NOSTAGE)return NOSTAGE;
-  var slot=o.slot||kind,tries=0;
   var outer={
     released:false,dead:false,
     release:function(cb){outer.released=true;inner.release(cb);},
@@ -821,19 +845,20 @@ function stage(el,kind,o){
     setPiece:function(u){o.piece=u;inner.setPiece(u);},
     dispose:function(){outer.dead=true;inner.dispose();},
     rebuild:function(){
-      if(outer.dead)return;
-      inner.dispose();dropPool(slot);
+      if(outer.dead||inner===NOSTAGE)return;
+      o.__cvs=inner.cvs;o.__rot=inner.rot();inner.dispose(true);
       var n=makeStage(el,kind,o);
-      if(n===NOSTAGE){inner=NOSTAGE;if(++tries<6)setTimeout(outer.rebuild,1500);return;}
-      tries=0;inner=n;n.outer=outer;if(outer.released)n.release();
+      if(n===NOSTAGE)return;
+      inner=n;n.outer=outer;if(outer.released)n.release();
     }
   };
   inner.outer=outer;return outer;
 }
-/* back from the background: rebuild anything whose context was lost while away */
+/* back from the background: if the context went while away, rebuild it now */
 document.addEventListener("visibilitychange",function(){
   if(document.hidden)return;
-  stages.slice().forEach(function(h){try{var pl=POOL[h.slot];if(h.outer&&pl&&pl.r.getContext().isContextLost())h.outer.rebuild();}catch(e){}});
+  if(GL){try{if(GL.lost||GL.r.getContext().isContextLost())fixGL(0);}catch(e){}}
+  else if(stages.length)fixGL(0);
 });
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
