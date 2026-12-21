@@ -141,3 +141,16 @@ under it as two small windows on the right (the base layer smallest). Tapping a 
 "Show layers" brings them back. The plates morph between the two views with a View Transition
 (names set only for the toggle). The choice is remembered (`stock:layersHidden`).
 
+## Polish pass (2026-12-22)
+
+- Saved fits are a two-column grid of mini boards (`miniBoard()` reuses `boxOf(s, slots)`,
+  always the layered view); tap a board to load it, Wore it / × below.
+- Layers are sized like real clothes: jacket > hoodie > tee (box heights in `boxOf`).
+- Launch screen in dark mode uses `icons/splash-dark.png` (the star on transparent, cut from
+  the white icon by colour-to-alpha on the edge band). SW cache bumped to stock-v3.
+- A newly added piece flies from the add screen into slot 01 of the grid (View Transition
+  `newpiece`), scrolling the grid into view if needed.
+- Grid photos fade in once as they decode (`seenImg` stops re-render flicker).
+- Empty search says what was searched with a Clear search button; unworn pieces read
+  "Not worn yet" / "Not yet" instead of 0 / 00.
+
