@@ -1,0 +1,70 @@
+# stock – digital closet
+
+A wardrobe inventory app with a clean, premium jewellery-store look (inspired
+by silver-jewellery e-commerce sites): white page, huge uppercase Clash Grotesk
+headings with a brushed-silver sheen, IBM Plex Mono labels, small Japanese
+accent words, and spinning chrome 3D objects (three.js r128, built in code and
+lit by a generated studio reflection map). Smooth transitions: staggered card
+reveals, slide-in panels, and a View Transition that flies a piece's photo into
+its detail page (Chrome/Edge/Safari 18).
+
+
+## Run
+Single file, no build. Open `index.html` in a browser. Needs internet for
+three.js (cdnjs) and the fonts (Fontshare + Google). Without internet it still
+works, minus the 3D pieces and custom fonts.
+
+## Features
+- Kept deliberately small: seven types (Top, Outerwear, Bottom, Shoes,
+  Headwear, Jewelry, Other). Older finer types are folded in on load.
+- Closet: search (name, auto-detected colour, tag), sort (newest, A–Z,
+  most/least worn), filters that only show when they have pieces, incl. ✦ Favourites.
+- Add: photo → auto cutout shown in the chrome bezel → name + type → Add.
+  The cutout editor (tap/erase/restore/undo) is tucked behind "Refine cutout"
+  and opens by itself when the auto cutout is unsure. Saved as webp.
+- Piece view: the garment itself becomes a softly puffed 3D layer set inside a
+  spinning chrome spiked bezel (unique per item), whose reflections pick up a
+  faint tint of the garment's colour. Opening a piece, the card photo flies in,
+  then hands over to the 3D layer (which starts pixel-identical and flat, then
+  puffs, lights and sways); closing reverses it. Same setting on the add screen; wear counter + last worn, favourite, edit name/type/tags.
+- Fits: mannequin with head/top/bottom/shoes/jewelry slots, tap to pick,
+  shuffle (leans toward pieces not worn lately), save fits, log a whole fit as
+  worn.
+- Menu: download or copy a JSON backup, import one, sign out.
+
+Data lives in the browser's localStorage per handle (`stock2:*` keys; old
+`stock:items:*` closets are migrated on sign-in).
+
+## Dropped for now
+Spinning 3D clothes and the sample 3D model library (removed 2026-12-20). The
+3D now is decorative chrome only.
+
+## Performance (60fps)
+
+- Each chrome object is baked into one mesh (one draw call instead of ~40).
+- One WebGL renderer per screen slot (auth, closet, fits, detail, add), kept for the
+  session; reflection maps are cached per tint. No context churn when opening pieces.
+- 3D stops rendering when off screen, when the tab is hidden, or when an overlay covers it.
+- Resolution caps at 1.75x and drops in steps if frames run past ~19ms.
+- The piece view's 3D is built while the open transition holds a frozen frame.
+- No backdrop blur; the metal heading sheen plays once instead of looping.
+- Note: frame timings from a hidden Browser pane are throttled and meaningless.
+
+## Home-screen app (install on a phone)
+
+The folder is a complete installable web app:
+
+- `index.html` – the app
+- `manifest.webmanifest` – name, icon, opens full-screen with no browser bars
+- `sw.js` – offline cache (the page, three.js and fonts); the closet itself is never in it
+- `icons/` – app icons rendered from the chrome star
+
+It has to be served over https from one address (e.g. GitHub Pages). Then on iPhone:
+Safari → Share → Add to Home Screen. **Install first, then add pieces from the
+home-screen icon**: iOS gives the installed app its own storage, separate from Safari.
+
+Where the closet lives: IndexedDB on the phone (room for hundreds of photos), read into
+memory at launch; the app asks the browser to keep it permanently. Older closets in
+localStorage are carried over on first launch. Nothing is uploaded anywhere; the hosted
+copy is only the code. Keep a backup now and then (menu → Download backup).
+
