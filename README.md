@@ -9,6 +9,8 @@ reveals, slide-in panels, and a View Transition that flies a piece's photo into
 its detail page (Chrome/Edge/Safari 18).
 
 
+Live: https://zachary-malcolm.github.io/stock/ (GitHub Pages, from `main`).
+
 ## Run
 Single file, no build. Open `index.html` in a browser. Needs internet for
 three.js (cdnjs) and the fonts (Fontshare + Google). Without internet it still
