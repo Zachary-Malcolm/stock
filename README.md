@@ -177,3 +177,8 @@ counted from its last wear or, if never worn, from when it was added (`idleDays(
 pieces are never flagged. Sorted longest-idle first; cards show "Last worn 3mo ago" /
 "Never worn".
 
+
+## In the wash, fit history, colour search
+- **In the wash**: hold a piece in the closet (or use the button on its page) to mark it as in the wash. It fades in the grid, shuffle skips it, and the picker lists it last. An "In the wash" filter appears while anything is in the wash, with an **All clean** button.
+- **Last two weeks**: on Fits, one mini board per day you logged "Wore it" (a whole saved fit, or single pieces). Tap a day to load that fit. Repeats are called out ("Brown jacket · 4 of the last 14 days"). Kept in `stock2:log:<user>` and included in backups.
+- **Colour**: detected when a piece is added. It can be changed on the piece's page, and search matches every word ("olive hoodie", "gray" → grey).

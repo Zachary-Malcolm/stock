@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22g">
+<meta name="stock-build" content="2026-12-22h">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -279,6 +279,25 @@ input[type=range]{width:100%;accent-color:var(--ink);}
 .thumbs{display:flex;gap:8px;margin:12px 0 14px;}
 #savedFits{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 14px;margin-top:14px;}
 #savedFits .empty{grid-column:1/-1;}
+/* in the wash: faded in the grid, skipped by shuffle */
+.card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.card .pic{transition:transform .45s var(--ease);}
+.card.pressing .pic{transform:scale(.95);transition-duration:.5s;}
+.card.washing .pic img.ld,.card.washing .pic img{opacity:.28;filter:grayscale(.6) drop-shadow(0 14px 16px rgba(0,0,0,.08));}
+.card .wash{position:absolute;left:10px;bottom:9px;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mid);}
+.washbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 6px;}
+.washbar span{font-size:10.5px;}
+.pitem.washing img{opacity:.3;}
+.pitem.washing small::after{content:" · in the wash";color:var(--mid);}
+/* fit history: one small board per day */
+.hstrip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:10px 0 4px;margin:0 -2px;scroll-snap-type:x proximity;}
+.hstrip::-webkit-scrollbar{display:none;}
+.hday{flex:0 0 72px;display:flex;flex-direction:column;gap:6px;align-items:stretch;scroll-snap-align:end;text-align:left;}
+.hday .miniboard{margin:0;}
+.hday.off .miniboard{background:transparent;border:1px dashed var(--line);}
+.hday .dl{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;}
+.hday.now .dl b{font-weight:500;color:var(--ink);}
+.hnote{font-size:10.5px;margin-top:4px;min-height:1em;}
 .sfit{display:flex;flex-direction:column;gap:3px;min-width:0;animation:cardIn .7s var(--ease) both;animation-delay:calc(var(--i,0) * 60ms);}
 .miniboard{position:relative;display:block;width:100%;aspect-ratio:4/5;background:var(--tile);border-radius:3px;overflow:hidden;margin-bottom:9px;transition:transform .25s var(--ease);}
 .miniboard:active{transform:scale(.97);}
@@ -440,6 +459,11 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
           </div>
         </div>
       </div>
+      <div class="saved hist" id="histWrap" hidden>
+        <h3 class="display metal">Last two weeks</h3>
+        <div class="hstrip" id="hist"></div>
+        <p class="hnote mono mid" id="histNote"></p>
+      </div>
       <div class="saved">
         <h3 class="display metal">Saved</h3>
         <div id="savedFits"></div>
@@ -530,7 +554,7 @@ var CATS=[
 ];
 /* older closets used finer types; fold them into the seven above */
 var OLDCAT={tee:"top",jacket:"outer",pants:"bottom",shorts:"bottom",cap:"head",watch:"jewelry",belt:"jewelry",bag:"jewelry"};
-var FILTERS=[{id:"all",label:"All"},{id:"top",label:"Tops"},{id:"hoodie",label:"Hoodies"},{id:"outer",label:"Outerwear"},{id:"bottom",label:"Bottoms"},{id:"shoes",label:"Shoes"},{id:"head",label:"Headwear"},{id:"jewelry",label:"Jewelry"},{id:"other",label:"Other"},{id:"fav",label:"✦ Favourites"},{id:"rare",label:"Rarely worn"}];
+var FILTERS=[{id:"all",label:"All"},{id:"top",label:"Tops"},{id:"hoodie",label:"Hoodies"},{id:"outer",label:"Outerwear"},{id:"bottom",label:"Bottoms"},{id:"shoes",label:"Shoes"},{id:"head",label:"Headwear"},{id:"jewelry",label:"Jewelry"},{id:"other",label:"Other"},{id:"fav",label:"✦ Favourites"},{id:"rare",label:"Rarely worn"},{id:"wash",label:"In the wash"}];
 /* rarely worn: nothing logged for 60 days (counting from when it was added, so new pieces aren't flagged) */
 function idleDays(i){var ref=i.lastWorn?new Date(i.lastWorn+"T00:00:00"):new Date(i.added||Date.now());return Math.floor((Date.now()-ref)/864e5);}
 function isRare(i){return idleDays(i)>=60;}
@@ -554,7 +578,7 @@ var SLOTS=[
   {id:"acc",group:"acc",label:"Jewelry",box:{l:75,t:33,w:19,h:17},z:7,round:true,
     icon:'<circle cx="24" cy="29" r="11"/><circle cx="24" cy="29" r="7.5"/><path d="M19 14.5 24 8l5 6.5-5 4Z"/>'}
 ];
-var user=null,items=[],fits=[],filter="all",query="",sortBy="new",cur={},openId=null;
+var log=[],user=null,items=[],fits=[],filter="all",query="",sortBy="new",cur={},openId=null;
 var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);};
 var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
 var catOf=function(id){return CATS.filter(function(c){return c.id===id;})[0]||CATS[CATS.length-1];};
@@ -587,6 +611,7 @@ function save(){
   });
   ok=store.set("stock2:items:"+user,JSON.stringify(items,slim))&&ok;
   ok=store.set("stock2:fits:"+user,JSON.stringify(fits))&&ok;
+  store.set("stock2:log:"+user,JSON.stringify(log));
   if(!ok)toast("Storage full. Save a backup from the menu");
 }
 /* attach photos to the loaded list; tidy away photos of pieces deleted in an earlier session */
@@ -941,6 +966,7 @@ function enter(handle){
   var raw=store.get("stock2:items:"+user),old=store.get("stock:items:"+user);
   try{items=raw?JSON.parse(raw):old?migrate(JSON.parse(old)):[];}catch(e){items=[];}
   try{fits=JSON.parse(store.get("stock2:fits:"+user)||"[]");}catch(e){fits=[];}
+  loadLog();
   attachImages();
   cur={};if(!store.get("stock2:demoGone:"+user)){removeDemo();store.set("stock2:demoGone:"+user,"1");}
   normItems();save();setTimeout(ensureThumbs,1200);
@@ -952,21 +978,25 @@ function enter(handle){
 }
 $("#authForm").addEventListener("submit",function(e){e.preventDefault();var h=$("#handle").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,"");if(!h){toast("Use letters or numbers");return;}enter(h);});
 function signOut(){
-  store.del("stock:user");user=null;items=[];fits=[];closeSheet();
+  store.del("stock:user");user=null;items=[];fits=[];log=[];closeSheet();
   [closetStage,fitStage].forEach(function(s){if(s)s.dispose();});closetStage=fitStage=null;
   $("#app").hidden=true;$("#auth").hidden=false;$("#handle").value="";
   authStage=stage($("#authStage"),"star",{slot:"auth",dist:8.2,seed:3});
 }
 
 /* ---------- closet ---------- */
+var ALIAS={gray:"grey",charcoal:"grey",beige:"cream",ivory:"cream",offwhite:"cream",tan:"brown",camel:"brown",khaki:"olive",denim:"blue",burgundy:"red",maroon:"red",teal:"aqua",lilac:"purple",violet:"purple",jacket:"outerwear",coat:"outerwear",trousers:"bottom",jeans:"bottom",trainers:"shoes",sneakers:"shoes"};
 function visible(){
   var q=query.trim().toLowerCase();
   var list=items.filter(function(i){
     if(filter==="fav"){if(!i.fav)return false;}
     else if(filter==="rare"){if(!isRare(i))return false;}
+    else if(filter==="wash"){if(!i.wash)return false;}
     else if(filter!=="all"&&i.cat!==filter)return false;
     if(!q)return true;
-    return (i.name+" "+i.color+" "+catOf(i.cat).label+" "+(i.tags||[]).join(" ")+" "+(i.notes||"")).toLowerCase().indexOf(q)>-1;
+    /* every word has to match: "black hoodie", "olive jacket" */
+    var hay=(i.name+" "+i.color+" "+catOf(i.cat).label+" "+(i.cat==="hoodie"?"hoodie hoody":"")+" "+(i.tags||[]).join(" ")+" "+(i.notes||"")+(i.wash?" wash washing":"")).toLowerCase();
+    return q.split(/\s+/).every(function(w){return hay.indexOf(w)>-1||(ALIAS[w]&&hay.indexOf(ALIAS[w])>-1);});
   });
   var cmp={new:function(a,b){return b.added-a.added;},fav:function(a,b){return b.added-a.added;},az:function(a,b){return a.name.localeCompare(b.name);},
     most:function(a,b){return (b.worn||0)-(a.worn||0);},least:function(a,b){return (a.worn||0)-(b.worn||0)||String(a.lastWorn||"").localeCompare(String(b.lastWorn||""));}}[sortBy];
@@ -982,7 +1012,7 @@ function fadeGrid(){
   });
 }
 function render(){
-  var cnt=function(id){return id==="all"?items.length:items.filter(function(i){return id==="fav"?i.fav:id==="rare"?isRare(i):i.cat===id;}).length;};
+  var cnt=function(id){return id==="all"?items.length:items.filter(function(i){return id==="fav"?i.fav:id==="rare"?isRare(i):id==="wash"?!!i.wash:i.cat===id;}).length;};
   if(filter!=="all"&&!cnt(filter))filter="all";
   /* only show filters that have something in them */
   $("#filters").innerHTML=FILTERS.filter(function(g){return g.id==="all"||cnt(g.id);}).map(function(g){
@@ -991,19 +1021,40 @@ function render(){
   var tb=document.querySelector(".toolbar");if(tb)tb.style.display=items.length?"":"none";
   var list=visible();
   $("#count").textContent=num(items.length)+(items.length===1?" Piece":" Pieces");
-  $("#grid").innerHTML=list.length?list.map(function(i,n){
-    return '<button class="card'+(landing===i.id?" landing":"")+'" type="button" data-id="'+i.id+'" style="--i:'+n+'">'+
-      '<div class="pic"><span class="tag mono mid">'+num(n+1)+'</span>'+(i.fav?'<span class="fav">✦</span>':'')+'<img alt="" src="'+thumbOf(i)+'" data-img="'+i.id+'" decoding="async"'+(seenImg[i.id]||landing===i.id?' class="ld"':'')+'></div>'+
+  $("#grid").innerHTML=(filter==="wash"&&list.length?'<div class="washbar"><span class="mono mid">Hold a piece to take it out</span><button class="pill out" type="button" data-act="allclean">All clean</button></div>':'')+(list.length?list.map(function(i,n){
+    return '<button class="card'+(landing===i.id?" landing":"")+(i.wash?" washing":"")+'" type="button" data-id="'+i.id+'" style="--i:'+n+'">'+
+      '<div class="pic"><span class="tag mono mid">'+num(n+1)+'</span>'+(i.fav?'<span class="fav">✦</span>':'')+(i.wash?'<span class="wash mono">In the wash</span>':'')+'<img alt="" src="'+thumbOf(i)+'" data-img="'+i.id+'" decoding="async"'+(seenImg[i.id]||landing===i.id?' class="ld"':'')+'></div>'+
       '<div class="row"><span class="nm">'+esc(i.name)+'</span></div>'+
       '<div class="sub mono mid">'+esc(catOf(i.cat).label)+' · '+(filter==="rare"?(i.lastWorn?"Last worn "+ago(i.lastWorn).toLowerCase():"Never worn"):i.worn?"Worn "+i.worn:"Not worn yet")+'</div></button>';
   }).join(""):items.length?'<div class="empty">'+(query?'Nothing matches “'+esc(query)+'”.<br><button class="pill out" type="button" data-act="clearq">Clear search</button>':'Nothing here yet.')+'</div>':
     '<div class="start"><span class="mono mid">00 / Pieces</span><h3 class="display metal">Start your closet</h3>'+
     '<p class="mid">Photograph a piece laid flat. It’s cut out, set in chrome and kept on this phone.</p>'+
-    '<button class="pill" type="button" data-act="add">+ Add your first piece</button></div>';
+    '<button class="pill" type="button" data-act="add">+ Add your first piece</button></div>');
   fadeGrid();
 }
 $("#filters").addEventListener("click",function(e){var b=e.target.closest("[data-g]");if(!b)return;filter=b.dataset.g;render();});
-$("#grid").addEventListener("click",function(e){if(e.target.closest("[data-act=add]")){openAdd();return;}
+/* hold a card to put it in the wash, or take it out */
+var press=null,pressFired=false;
+function setWash(list,on){
+  var was=list.map(function(i){return !!i.wash;});
+  list.forEach(function(i){i.wash=on;});save();vt(render);
+  toast(list.length>1?(on?"In the wash":"All clean"):(on?list[0].name+" is in the wash":list[0].name+" is clean"),{label:"Undo",fn:function(){list.forEach(function(i,n){i.wash=was[n];});save();vt(render);}});
+}
+$("#grid").addEventListener("pointerdown",function(e){
+  var c=e.target.closest(".card[data-id]");if(!c||e.button>0)return;
+  pressFired=false;var x0=e.clientX,y0=e.clientY;
+  press={c:c,x:x0,y:y0,t:setTimeout(function(){
+    var it=byId(c.dataset.id);c.classList.remove("pressing");press=null;if(!it)return;
+    pressFired=true;if(navigator.vibrate)navigator.vibrate(12);setWash([it],!it.wash);
+  },480),p:setTimeout(function(){c.classList.add("pressing");},120)};
+});
+function unpress(){if(!press)return;clearTimeout(press.t);clearTimeout(press.p);press.c.classList.remove("pressing");press=null;}
+$("#grid").addEventListener("pointermove",function(e){if(press&&Math.abs(e.clientX-press.x)+Math.abs(e.clientY-press.y)>10)unpress();});
+["pointerup","pointercancel","pointerleave"].forEach(function(t){$("#grid").addEventListener(t,unpress);});
+$("#grid").addEventListener("contextmenu",function(e){if(e.target.closest(".card"))e.preventDefault();});
+$("#grid").addEventListener("click",function(e){if(pressFired){pressFired=false;e.preventDefault();return;}
+  if(e.target.closest("[data-act=allclean]")){setWash(items.filter(function(i){return i.wash;}),false);return;}
+  if(e.target.closest("[data-act=add]")){openAdd();return;}
   if(e.target.closest("[data-act=clearq]")){query="";$("#q").value="";render();$("#q").focus();return;}var b=e.target.closest("[data-id]");if(b)openDetail(b.dataset.id);});
 $("#q").addEventListener("input",function(e){query=e.target.value;render();});
 $("#sort").addEventListener("change",function(e){sortBy=e.target.value;render();});
@@ -1028,8 +1079,27 @@ $("#tabCloset").addEventListener("click",function(){tab("closet");});
 $("#tabFits").addEventListener("click",function(){tab("fits");});
 
 /* ---------- wearing ---------- */
-function wear(it){if(it.lastWorn===today())return false;it.prevWorn=it.lastWorn||null;it.worn=(it.worn||0)+1;it.lastWorn=today();return true;}
-function unwear(it){if(it.lastWorn!==today())return;it.worn=Math.max(0,(it.worn||0)-1);it.lastWorn=it.prevWorn||null;it.prevWorn=null;}
+function wear(it){if(it.lastWorn===today())return false;it.prevWorn=it.lastWorn||null;it.worn=(it.worn||0)+1;it.lastWorn=today();logPiece(it,true);return true;}
+function unwear(it){if(it.lastWorn!==today())return;it.worn=Math.max(0,(it.worn||0)-1);it.lastWorn=it.prevWorn||null;it.prevWorn=null;logPiece(it,false);}
+/* wear log: one entry per day, {d, slots}, built from "Wore it" taps on pieces and fits */
+function loadLog(){
+  var raw=store.get("stock2:log:"+user);
+  try{log=raw?JSON.parse(raw):null;}catch(e){log=null;}
+  if(!Array.isArray(log)){
+    /* first run: start the history from the days saved fits were last worn */
+    log=[];fits.forEach(function(f){if(f.lastWorn&&!logOn(f.lastWorn))log.push({d:f.lastWorn,slots:JSON.parse(JSON.stringify(f.slots))});});
+    log.sort(function(a,b){return b.d.localeCompare(a.d);});
+  }
+}
+function logOn(d){return log.filter(function(x){return x.d===d;})[0]||null;}
+function slotFor(it){var g=catOf(it.cat).group;if(g==="top")return it.cat==="hoodie"?"mid":it.cat==="outer"?"outer":"top";return SLOTS.some(function(s){return s.id===g;})?g:null;}
+function logPiece(it,on){
+  var d=today(),e=logOn(d);
+  if(on){var k=slotFor(it);if(!k)return;if(!e){e={d:d,slots:{}};log.unshift(e);}if(!e.slots[k])e.slots[k]=it.id;}
+  else if(e){Object.keys(e.slots).forEach(function(k){if(e.slots[k]===it.id)delete e.slots[k];});if(!Object.keys(e.slots).length)log.splice(log.indexOf(e),1);}
+  if(log.length>400)log.length=400;
+}
+function logFit(slots){var d=today(),e=logOn(d);if(!e){e={d:d,slots:{}};log.unshift(e);}e.slots=JSON.parse(JSON.stringify(slots));}
 
 /* ---------- piece detail ---------- */
 function hexOf(name){for(var i=0;i<COLORS.length;i++)if(COLORS[i][0]===name)return "rgb("+COLORS[i][1].join(",")+")";return "#888";}
@@ -1057,8 +1127,10 @@ function buildDetail(it){
         '<h2 class="display metal" id="dTitle">'+esc(it.name)+'</h2>'+
         '<div class="stats"><div><span class="mono mid">Worn</span><b id="dWorn"></b></div><div><span class="mono mid">Last worn</span><b id="dLast"></b></div></div>'+
         '<div class="btnrow"><button class="pill block" id="dWear" type="button"></button><button class="pill block out" id="dFav" type="button"></button></div>'+
+        '<button class="pill block out" id="dWash" type="button" style="margin-top:10px"></button>'+
         '<div class="field"><label class="mono mid" for="dName">Name</label><input class="line" id="dName" maxlength="40" value="'+esc(it.name)+'"></div>'+
         '<div class="field"><span class="lbl mono mid">Type</span><div class="opts" id="dCats"></div></div>'+
+        '<div class="field"><span class="lbl mono mid">Colour <span id="dColName"></span></span><div class="swatches" id="dCols"></div></div>'+
         '<div class="field"><label class="mono mid" for="dTags">Tags</label><input class="line" id="dTags" maxlength="120" placeholder="archive, chrome, going out" value="'+esc((it.tags||[]).join(", "))+'"></div>'+
         '<div class="field"><button class="pill warn" id="dDelete" type="button">Delete piece</button></div>'+
       '</div>'+
@@ -1073,12 +1145,17 @@ function buildDetail(it){
   function paint(){
     $("#dWear").textContent=it.lastWorn===today()?"Worn today ✓":"Wore it today";
     $("#dFav").textContent=it.fav?"✦ Favourite":"Favourite";
+    $("#dWash").textContent=it.wash?"In the wash ✓":"Put in the wash";
+    $("#dColName").textContent="· "+(it.color||"grey");
+    $("#dCols").innerHTML=COLORS.map(function(c){return '<button class="sw" type="button" data-col="'+c[0]+'" aria-label="'+c[0]+'" aria-pressed="'+(it.color===c[0])+'" style="background:'+hexOf(c[0])+'"></button>';}).join("");
     $("#dWorn").textContent=it.worn?num(it.worn):"Not yet";$("#dLast").textContent=ago(it.lastWorn);
   }
   function paintCats(){$("#dCats").innerHTML=CATS.map(function(c){return '<button class="opt" type="button" data-c="'+c.id+'" aria-pressed="'+(it.cat===c.id)+'">'+c.label+'</button>';}).join("");}
   paint();paintCats();
   $("#dWear").addEventListener("click",function(){if(it.lastWorn===today()){unwear(it);toast("Undone");}else{wear(it);toast("Logged for today");}save();paint();});
   $("#dFav").addEventListener("click",function(){it.fav=!it.fav;save();paint();});
+  $("#dWash").addEventListener("click",function(){it.wash=!it.wash;save();paint();toast(it.wash?"In the wash. Shuffle will skip it":"Back in rotation");});
+  $("#dCols").addEventListener("click",function(e){var c=e.target.closest("[data-col]");if(!c)return;it.color=c.dataset.col;save();paint();});
   $("#dName").addEventListener("input",function(e){it.name=e.target.value.trim()||"Untitled piece";$("#dTitle").textContent=it.name;save();});
   $("#dTags").addEventListener("input",function(e){it.tags=e.target.value.split(",").map(function(t){return t.trim().toLowerCase();}).filter(Boolean).slice(0,12);save();});
   $("#dCats").addEventListener("click",function(e){var c=e.target.closest("[data-c]");if(!c)return;it.cat=c.dataset.c;save();paintCats();$("#dCat").textContent=catOf(it.cat).label;});
@@ -1194,7 +1271,7 @@ document.addEventListener("keydown",function(e){
 
 /* ---------- fits ---------- */
 function weightedPick(group){
-  var p=items.filter(function(i){return catOf(i.cat).group===group;});
+  var p=items.filter(function(i){return catOf(i.cat).group===group&&!i.wash;});
   if(!p.length)return null;
   var w=p.map(function(i){var days=i.lastWorn?Math.min(60,Math.round((new Date(today())-new Date(i.lastWorn))/864e5)):60;return 1+days/10;});
   var tot=w.reduce(function(a,b){return a+b;},0),r=Math.random()*tot;
@@ -1203,7 +1280,7 @@ function weightedPick(group){
 }
 /* shuffle: a base top, and sometimes a mid and/or outer layer when the closet has them */
 function pickFrom(pred,not){
-  var p=items.filter(function(i){return pred(i)&&not.indexOf(i.id)<0;});
+  var p=items.filter(function(i){return pred(i)&&not.indexOf(i.id)<0&&!i.wash;});
   if(!p.length)return null;
   var w=p.map(function(i){var days=i.lastWorn?Math.min(60,Math.round((new Date(today())-new Date(i.lastWorn))/864e5)):60;return 1+days/10;});
   var tot=w.reduce(function(a,b){return a+b;},0),r=Math.random()*tot;
@@ -1374,7 +1451,33 @@ $("#shareFit").addEventListener("click",function(){
   var match=fits.filter(function(f){return JSON.stringify(f.slots)===JSON.stringify(cur);})[0];
   shareFit(cur,match?match.name:"");
 });
+var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function renderHist(){
+  var wrap=$("#histWrap"),days=[],t=new Date(today()+"T00:00:00");
+  for(var n=13;n>=0;n--){var d=new Date(t);d.setDate(t.getDate()-n);days.push(d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()));}
+  var any=days.some(function(d){var e=logOn(d);return e&&Object.keys(e.slots).some(function(k){return byId(e.slots[k]);});});
+  wrap.hidden=!any;if(!any)return;
+  var tally={};
+  $("#hist").innerHTML=days.map(function(d,n){
+    var e=logOn(d),on=e&&Object.keys(e.slots).some(function(k){return byId(e.slots[k]);}),dt=new Date(d+"T00:00:00");
+    if(on)Object.keys(e.slots).forEach(function(k){var id=e.slots[k];if(byId(id))tally[id]=(tally[id]||0)+1;});
+    return '<button class="hday'+(on?"":" off")+(n===13?" now":"")+'" type="button"'+(on?' data-day="'+d+'" aria-label="Load the fit from '+DOW[dt.getDay()]+' '+dt.getDate()+'"':' tabindex="-1" aria-hidden="true"')+'>'+
+      '<span class="dl mono mid"><span>'+(n===13?"Today":DOW[dt.getDay()])+'</span><b>'+pad(dt.getDate())+'</b></span>'+
+      '<span class="miniboard">'+(on?miniBoard(e.slots):'')+'</span></button>';
+  }).join("");
+  /* call out a repeat, tops and layers first (jeans every day is normal) */
+  var best=function(pred){var t=null;Object.keys(tally).forEach(function(id){if(pred(byId(id))&&(!t||tally[id]>tally[t]))t=id;});return t&&tally[t]>=3?t:null;};
+  var top=best(function(i){return catOf(i.cat).group==="top";})||best(function(){return true;});
+  $("#histNote").textContent=top&&tally[top]>=3?byId(top).name+" · "+tally[top]+" of the last 14 days":"";
+  var st=$("#hist");st.scrollLeft=st.scrollWidth;
+}
+$("#hist").addEventListener("click",function(e){
+  var b=e.target.closest("[data-day]");if(!b)return;var en=logOn(b.dataset.day);if(!en)return;
+  cur={};Object.keys(en.slots).forEach(function(k){if(byId(en.slots[k]))cur[k]=en.slots[k];});
+  renderFit();$("#main").scrollTop=0;toast(b.dataset.day===today()?"Loaded today’s fit":"Loaded "+b.querySelector(".dl span").textContent+"’s fit");
+});
 function renderSaved(){
+  renderHist();
   if(!fits.length){$("#savedFits").innerHTML='<div class="empty">No saved fits yet.</div>';return;}
   $("#savedFits").innerHTML=fits.map(function(f,n){
     return '<div class="sfit" style="--i:'+n+'">'+
@@ -1392,7 +1495,7 @@ $("#savedFits").addEventListener("click",function(e){
   if(b.dataset.load){cur=JSON.parse(JSON.stringify(f.slots));renderFit();$("#main").scrollTop=0;toast("Loaded "+f.name);}
   if(b.dataset.wear){
     if(f.lastWorn===today()){toast("Already logged today");return;}
-    f.worn=(f.worn||0)+1;f.lastWorn=today();
+    f.worn=(f.worn||0)+1;f.lastWorn=today();logFit(f.slots);
     Object.keys(f.slots).forEach(function(k){var it=byId(f.slots[k]);if(it)wear(it);});
     save();renderSaved();toast("Whole fit logged");
   }
@@ -1411,9 +1514,10 @@ document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(!$
 function openPicker(slotId){
   var s=SLOTS.filter(function(x){return x.id===slotId;})[0],list=items.filter(function(i){return catOf(i.cat).group===s.group;});
   if(s.pref)list=list.filter(function(i){return i.cat===s.pref;}).concat(list.filter(function(i){return i.cat!==s.pref;}));
+  list=list.filter(function(i){return !i.wash;}).concat(list.filter(function(i){return i.wash;}));
   openSheet('<h4 class="display metal">'+s.label+'</h4><div class="pgrid">'+
     '<button class="pitem" type="button" data-pick="" aria-pressed="'+(!cur[slotId])+'"><div class="pic"></div><small>'+(s.layer?"No layer":"None")+'</small></button>'+
-    list.map(function(i){return '<button class="pitem" type="button" data-pick="'+i.id+'" aria-pressed="'+(cur[slotId]===i.id)+'"><div class="pic"><img alt="" src="'+thumbOf(i)+'" decoding="async"></div><small>'+esc(i.name)+'</small></button>';}).join("")+'</div>'+
+    list.map(function(i){return '<button class="pitem'+(i.wash?" washing":"")+'" type="button" data-pick="'+i.id+'" aria-pressed="'+(cur[slotId]===i.id)+'"><div class="pic"><img alt="" src="'+thumbOf(i)+'" decoding="async"></div><small>'+esc(i.name)+'</small></button>';}).join("")+'</div>'+
     (list.length?"":'<p class="note">Nothing in '+s.label.toLowerCase()+' yet. Add a piece and set its type.</p>'));
   $("#sheet").querySelector(".pgrid").addEventListener("click",function(e){var b=e.target.closest("[data-pick]");if(!b)return;if(b.dataset.pick){var pid=b.dataset.pick;["top","mid","outer"].forEach(function(k){if(k!==slotId&&cur[k]===pid)delete cur[k];});cur[slotId]=pid;}else delete cur[slotId];closeSheet();renderFit();});
 }
@@ -1435,7 +1539,7 @@ $("#menuBtn").addEventListener("click",function(){
   $("#mImport").addEventListener("click",function(){$("#importFile").click();});
   $("#mOut").addEventListener("click",signOut);
 });
-function backupJSON(){return JSON.stringify({app:"stock",v:2,user:user,exported:new Date().toISOString(),items:items,fits:fits},function(k,v){return k==="thumb"?undefined:v;});}
+function backupJSON(){return JSON.stringify({app:"stock",v:2,user:user,exported:new Date().toISOString(),items:items,fits:fits,log:log},function(k,v){return k==="thumb"?undefined:v;});}
 function themeNow(){try{return localStorage.getItem("stock:theme")||"auto";}catch(e){return "auto";}}
 function isDark(){var t=themeNow();return t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);}
 function setTheme(t){
@@ -1476,7 +1580,7 @@ $("#importFile").addEventListener("change",function(e){
       openSheet('<h4 class="display metal">Restore</h4><div class="stack"><p class="note" style="margin:0 0 8px">Replace this closet ('+items.length+' pieces) with the backup ('+d.items.length+' pieces)? This can’t be undone.</p>'+
         '<button class="pill block" id="impGo" type="button">Replace my closet</button><button class="pill block ghost" id="impNo" type="button">Cancel</button></div>');
       $("#impNo").addEventListener("click",closeSheet);
-      $("#impGo").addEventListener("click",function(){items=d.items;items.forEach(function(i){i.thumb=null;});fits=Array.isArray(d.fits)?d.fits:[];normItems();cur={};attachImages();save();closeSheet();render();ensureThumbs();toast("Backup restored");});
+      $("#impGo").addEventListener("click",function(){items=d.items;items.forEach(function(i){i.thumb=null;});fits=Array.isArray(d.fits)?d.fits:[];log=Array.isArray(d.log)?d.log:[];normItems();cur={};attachImages();save();closeSheet();render();ensureThumbs();toast("Backup restored");});
     }catch(err){toast("Not a stock backup");}
   };
   r.readAsText(f);
