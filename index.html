@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<meta name="stock-build" content="2026-12-21d">
+<meta name="stock-build" content="2026-12-21e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -507,11 +507,57 @@ function toast(msg,act){
     b.addEventListener("click",function(){clearTimeout(toast._t);t.hidden=true;act.fn();});t.appendChild(b);}
   t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true;},act?5200:2600);
 }
+/* The closet list is saved without photos (a few KB), so taps like "Wore it" stay instant at any size.
+   Each photo lives in its own record, written once when the piece is added; a small thumbnail
+   is kept beside it for the grid and lists. */
+function imgKey(id){return "stock2:img:"+user+":"+id;}
+function thumbKey(id){return "stock2:thumb:"+user+":"+id;}
+function slim(k,v){return (k==="img"||k==="thumb")?undefined:v;}
 function save(){
   if(!user)return;
-  var ok=store.set("stock2:items:"+user,JSON.stringify(items))&&store.set("stock2:fits:"+user,JSON.stringify(fits));
-  if(!ok)toast("Storage full — export a backup");
+  var ok=true;
+  items.forEach(function(it){
+    if(it.img&&store.get(imgKey(it.id))!==it.img)ok=store.set(imgKey(it.id),it.img)&&ok;
+    if(it.thumb&&store.get(thumbKey(it.id))!==it.thumb)store.set(thumbKey(it.id),it.thumb);
+  });
+  ok=store.set("stock2:items:"+user,JSON.stringify(items,slim))&&ok;
+  ok=store.set("stock2:fits:"+user,JSON.stringify(fits))&&ok;
+  if(!ok)toast("Storage full. Save a backup from the menu");
 }
+/* attach photos to the loaded list; tidy away photos of pieces deleted in an earlier session */
+function attachImages(){
+  var ids={};
+  items.forEach(function(it){
+    ids[it.id]=1;
+    if(!it.img)it.img=store.get(imgKey(it.id))||"";
+    if(!it.thumb)it.thumb=store.get(thumbKey(it.id))||null;
+  });
+  var pre=["stock2:img:"+user+":","stock2:thumb:"+user+":"];
+  Object.keys(mem).forEach(function(k){
+    for(var i=0;i<2;i++)if(k.indexOf(pre[i])===0&&!ids[k.slice(pre[i].length)])store.del(k);
+  });
+}
+/* grid thumbnails: 360px, made in the background for any piece that lacks one */
+function makeThumb(src){
+  return loadImg(src).then(function(im){
+    var S=360,c=document.createElement("canvas");c.width=c.height=S;
+    var x=c.getContext("2d"),k=Math.min(S/im.width,S/im.height),w=im.width*k,h=im.height*k;
+    x.imageSmoothingQuality="high";x.drawImage(im,(S-w)/2,(S-h)/2,w,h);
+    var u=c.toDataURL("image/webp",.8);return u.indexOf("data:image/webp")===0?u:c.toDataURL("image/png");
+  });
+}
+var thumbing=false;
+function ensureThumbs(){
+  if(thumbing)return;
+  var todo=items.filter(function(i){return i.img&&!i.thumb;});if(!todo.length)return;
+  thumbing=true;
+  (function next(){
+    var it=todo.shift();
+    if(!it){thumbing=false;save();if(!$("#app").hidden)render();return;}
+    makeThumb(it.img).then(function(t){it.thumb=t;},function(){}).then(function(){setTimeout(next,30);});
+  })();
+}
+function thumbOf(i){return i.thumb||i.img;}
 function vt(fn){
   if(document.startViewTransition&&!reduceMotion){
     var t=document.startViewTransition(fn),q=function(){};
@@ -766,8 +812,9 @@ function enter(handle){
   var raw=store.get("stock2:items:"+user),old=store.get("stock:items:"+user);
   try{items=raw?JSON.parse(raw):old?migrate(JSON.parse(old)):[];}catch(e){items=[];}
   try{fits=JSON.parse(store.get("stock2:fits:"+user)||"[]");}catch(e){fits=[];}
+  attachImages();
   cur={};if(!store.get("stock2:demoGone:"+user)){removeDemo();store.set("stock2:demoGone:"+user,"1");}
-  normItems();save();
+  normItems();save();setTimeout(ensureThumbs,1200);
   if(authStage){authStage.dispose();authStage=null;}
   vt(function(){
     $("#auth").hidden=true;$("#app").hidden=false;render();moveBar();
@@ -807,7 +854,7 @@ function render(){
   $("#count").textContent=num(items.length)+(items.length===1?" Piece":" Pieces");
   $("#grid").innerHTML=list.length?list.map(function(i,n){
     return '<button class="card" type="button" data-id="'+i.id+'" style="--i:'+n+'">'+
-      '<div class="pic"><span class="tag mono mid">'+num(n+1)+'</span>'+(i.fav?'<span class="fav">✦</span>':'')+'<img alt="" src="'+i.img+'" data-img="'+i.id+'"></div>'+
+      '<div class="pic"><span class="tag mono mid">'+num(n+1)+'</span>'+(i.fav?'<span class="fav">✦</span>':'')+'<img alt="" src="'+thumbOf(i)+'" data-img="'+i.id+'" decoding="async"></div>'+
       '<div class="row"><span class="nm">'+esc(i.name)+'</span></div>'+
       '<div class="sub mono mid">'+esc(catOf(i.cat).label)+' · Worn '+(i.worn||0)+'</div></button>';
   }).join(""):items.length?'<div class="empty">Nothing matches that search.</div>':
@@ -1032,7 +1079,7 @@ function renderFit(){
   $("#fitlist").innerHTML=SLOTS.map(function(s,i){
     var it=cur[s.id]?byId(cur[s.id]):null;
     return '<button class="frow'+(it?"":" empty")+'" type="button" data-slot="'+s.id+'">'+
-      '<span class="fth">'+(it?'<img alt="" src="'+it.img+'">':'<svg viewBox="0 0 48 48" aria-hidden="true">'+s.icon+'</svg>')+'</span>'+
+      '<span class="fth">'+(it?'<img alt="" src="'+thumbOf(it)+'">':'<svg viewBox="0 0 48 48" aria-hidden="true">'+s.icon+'</svg>')+'</span>'+
       '<span class="ftx"><span class="mono mid">'+num(i+1)+' · '+s.label+'</span><b>'+(it?esc(it.name):"Choose a piece")+'</b></span>'+
       '<span class="fgo" aria-hidden="true">'+(it?"Change":"+")+'</span></button>';
   }).join("");
@@ -1053,7 +1100,7 @@ $("#saveFit").addEventListener("click",function(){
 function renderSaved(){
   if(!fits.length){$("#savedFits").innerHTML='<div class="empty">No saved fits yet.</div>';return;}
   $("#savedFits").innerHTML=fits.map(function(f,n){
-    var th=SLOTS.filter(function(s){return f.slots[s.id]&&byId(f.slots[s.id]);}).map(function(s){return '<span><img alt="" src="'+byId(f.slots[s.id]).img+'"></span>';}).join("");
+    var th=SLOTS.filter(function(s){return f.slots[s.id]&&byId(f.slots[s.id]);}).map(function(s){return '<span><img alt="" src="'+thumbOf(byId(f.slots[s.id]))+'"></span>';}).join("");
     return '<div class="fitcard" style="--i:'+n+'"><div class="top"><span class="nm">'+esc(f.name)+'</span><span class="mono mid">Worn '+(f.worn||0)+' · '+ago(f.lastWorn)+'</span></div>'+
       '<div class="thumbs">'+(th||'<span class="mid" style="width:auto;background:none">Pieces were deleted</span>')+'</div>'+
       '<div class="acts"><button class="pill out" type="button" data-load="'+f.id+'">Load</button><button class="pill" type="button" data-wear="'+f.id+'">'+(f.lastWorn===today()?"Worn ✓":"Wore it")+'</button><button class="pill warn" type="button" data-del="'+f.id+'">Delete</button></div></div>';
@@ -1085,32 +1132,47 @@ function openPicker(slotId){
   var s=SLOTS.filter(function(x){return x.id===slotId;})[0],list=items.filter(function(i){return catOf(i.cat).group===s.group;});
   openSheet('<h4 class="display metal">'+s.label+'</h4><div class="pgrid">'+
     '<button class="pitem" type="button" data-pick="" aria-pressed="'+(!cur[slotId])+'"><div class="pic"></div><small>None</small></button>'+
-    list.map(function(i){return '<button class="pitem" type="button" data-pick="'+i.id+'" aria-pressed="'+(cur[slotId]===i.id)+'"><div class="pic"><img alt="" src="'+i.img+'"></div><small>'+esc(i.name)+'</small></button>';}).join("")+'</div>'+
+    list.map(function(i){return '<button class="pitem" type="button" data-pick="'+i.id+'" aria-pressed="'+(cur[slotId]===i.id)+'"><div class="pic"><img alt="" src="'+thumbOf(i)+'" decoding="async"></div><small>'+esc(i.name)+'</small></button>';}).join("")+'</div>'+
     (list.length?"":'<p class="note">Nothing in '+s.label.toLowerCase()+' yet. Add a piece and set its type.</p>'));
   $("#sheet").querySelector(".pgrid").addEventListener("click",function(e){var b=e.target.closest("[data-pick]");if(!b)return;if(b.dataset.pick)cur[slotId]=b.dataset.pick;else delete cur[slotId];closeSheet();renderFit();});
 }
 $("#menuBtn").addEventListener("click",function(){
   openSheet('<h4 class="display metal">@'+esc(user)+'</h4><div class="stack">'+
-    '<p class="note" style="margin:0 0 8px">'+items.length+' pieces · '+fits.length+' fits · saved in this browser only.</p>'+
-    '<button class="pill block" id="mExport" type="button">Download backup</button>'+
+    '<p class="note" style="margin:0 0 8px">'+backupNote()+'</p><button class="pill block" id="mExport" type="button">Save backup</button>'+
     '<button class="pill block ghost" id="mCopy" type="button">Copy backup</button>'+
     '<button class="pill block ghost" id="mImport" type="button">Import backup</button>'+
     '<button class="pill block warn" id="mOut" type="button">Sign out</button></div>');
   $("#mExport").addEventListener("click",exportBackup);
   $("#mCopy").addEventListener("click",function(){
     var data=backupJSON(),b=$("#mCopy");
-    try{navigator.clipboard.writeText(data).then(function(){b.textContent="Copied ✓";toast("Backup copied — paste it into a note");},function(){toast("Copy was blocked here");});}
+    try{navigator.clipboard.writeText(data).then(function(){b.textContent="Copied ✓";markBackup();toast("Backup copied — paste it into a note");},function(){toast("Copy was blocked here");});}
     catch(e){toast("Copy was blocked here");}
   });
   $("#mImport").addEventListener("click",function(){$("#importFile").click();});
   $("#mOut").addEventListener("click",signOut);
 });
-function backupJSON(){return JSON.stringify({app:"stock",v:2,user:user,exported:new Date().toISOString(),items:items,fits:fits});}
+function backupJSON(){return JSON.stringify({app:"stock",v:2,user:user,exported:new Date().toISOString(),items:items,fits:fits},function(k,v){return k==="thumb"?undefined:v;});}
+function backupNote(){
+  var d=store.get("stock2:lastBackup:"+user);
+  return items.length+(items.length===1?" piece":" pieces")+" · "+fits.length+(fits.length===1?" fit":" fits")+" · kept on this phone only. "+(d?"Last backup "+ago(d).toLowerCase()+".":"No backup yet.");
+}
+function backupName(){return "stock-"+user+"-"+today()+".json";}
+function markBackup(){store.set("stock2:lastBackup:"+user,today());}
+/* iPhone: the share sheet (Save to Files, AirDrop, Mail). Elsewhere: a normal download. */
 function exportBackup(){
-  var data=backupJSON();
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download="stock-"+user+"-"+today()+".json";
+  var data=backupJSON(),file=null;
+  try{file=new File([data],backupName(),{type:"application/json"});}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:"stock backup"}).then(function(){markBackup();closeSheet();toast("Backup saved");},
+      function(err){if(err&&err.name!=="AbortError")downloadBackup(data);});
+    return;
+  }
+  downloadBackup(data);
+}
+function downloadBackup(data){
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=backupName();
   document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
-  toast("Download started — if nothing saves, use Copy backup");
+  markBackup();toast("Backup downloaded. If nothing saved, use Copy backup");
 }
 $("#importFile").addEventListener("change",function(e){
   var f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
@@ -1121,7 +1183,7 @@ $("#importFile").addEventListener("change",function(e){
       openSheet('<h4 class="display metal">Restore</h4><div class="stack"><p class="note" style="margin:0 0 8px">Replace this closet ('+items.length+' pieces) with the backup ('+d.items.length+' pieces)? This can’t be undone.</p>'+
         '<button class="pill block" id="impGo" type="button">Replace my closet</button><button class="pill block ghost" id="impNo" type="button">Cancel</button></div>');
       $("#impNo").addEventListener("click",closeSheet);
-      $("#impGo").addEventListener("click",function(){items=d.items;fits=Array.isArray(d.fits)?d.fits:[];normItems();cur={};save();closeSheet();render();toast("Backup restored");});
+      $("#impGo").addEventListener("click",function(){items=d.items;items.forEach(function(i){i.thumb=null;});fits=Array.isArray(d.fits)?d.fits:[];normItems();cur={};attachImages();save();closeSheet();render();ensureThumbs();toast("Backup restored");});
     }catch(err){toast("Not a stock backup");}
   };
   r.readAsText(f);
@@ -1341,7 +1403,7 @@ function review(S){
   $("#cats").addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;sel=b.dataset.c;drawChips();if(!nameTouched)$("#nm").value=nameFor(sel);});
   $("#save").addEventListener("click",function(){
     clearTimeout(timer);var f=finalize(S),name=$("#nm").value.trim()||nameFor(sel);
-    items.unshift(mkItem(name,sel,f.color,f.img,[]));save();
+    items.unshift(mkItem(name,sel,f.color,f.img,[]));save();setTimeout(ensureThumbs,400);
     filter="all";query="";$("#q").value="";closeAdd();
     if($("#viewCloset").hidden)tab("closet");else render();
     toast("Added to your closet");

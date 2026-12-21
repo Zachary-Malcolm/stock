@@ -65,10 +65,13 @@ It has to be served over https from one address (e.g. GitHub Pages). Then on iPh
 Safari → Share → Add to Home Screen. **Install first, then add pieces from the
 home-screen icon**: iOS gives the installed app its own storage, separate from Safari.
 
-Where the closet lives: IndexedDB on the phone (room for hundreds of photos), read into
-memory at launch; the app asks the browser to keep it permanently. Older closets in
+Where the closet lives: IndexedDB on the phone, read into memory at launch. The closet list
+is saved without photos (a few KB, so every tap is instant at any size); each photo is its
+own record, plus a 360px thumbnail used by the grid and lists. Photos of deleted pieces are
+tidied up on the next launch (so Undo still works in-session); the app asks the browser to keep it permanently. Older closets in
 localStorage are carried over on first launch. Nothing is uploaded anywhere; the hosted
-copy is only the code. Keep a backup now and then (menu → Download backup).
+copy is only the code. Keep a backup now and then (menu → Save backup: the iPhone share sheet → Save to Files;
+elsewhere a download). The menu shows when the last backup was made. See PHONE_CHECKLIST.md.
 
 ## Feel and polish
 
