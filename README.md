@@ -182,3 +182,7 @@ pieces are never flagged. Sorted longest-idle first; cards show "Last worn 3mo a
 - **In the wash**: hold a piece in the closet (or use the button on its page) to mark it as in the wash. It fades in the grid, shuffle skips it, and the picker lists it last. An "In the wash" filter appears while anything is in the wash, with an **All clean** button.
 - **Last two weeks**: on Fits, one mini board per day you logged "Wore it" (a whole saved fit, or single pieces). Tap a day to load that fit. Repeats are called out ("Brown jacket · 4 of the last 14 days"). Kept in `stock2:log:<user>` and included in backups.
 - **Colour**: detected when a piece is added. It can be changed on the piece's page, and search matches every word ("olive hoodie", "gray" → grey).
+
+## Shuffle moment + Today
+- **Shuffle**: each slot flicks through the other pieces that could go there (skipping the wash), then they land one by one from the top while the chrome halo spins up and winds down. `flick(imgs, stage, baseSpin)`; stages have `spin(v)`. Off with reduced motion.
+- **Today**: the first open each day (if nothing is logged yet) shows a suggested fit over the spiky ball. **Wear this** logs it and opens Fits, **Shuffle** re-picks with the same flick. × or swipe down dismisses; the menu has **Today’s pick** to bring it back. Shown-once flag: localStorage `stock:today:<user>`.
