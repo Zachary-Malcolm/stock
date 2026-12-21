@@ -70,3 +70,13 @@ memory at launch; the app asks the browser to keep it permanently. Older closets
 localStorage are carried over on first launch. Nothing is uploaded anywhere; the hosted
 copy is only the code. Keep a backup now and then (menu → Download backup).
 
+## Feel and polish
+
+- New closets start empty with a designed first-run screen (no demo pieces).
+- Cutouts are 900px, cut from the full-resolution photo with a smoothly scaled mask.
+- Everything tappable presses in slightly; no tap flash, no double-tap zoom delay.
+- Swipe down from the top of a piece or a menu to close it; swipe left/right on the
+  showcase to move between pieces (arrow keys and Esc on a keyboard).
+- Deleting a piece or a fit happens at once, with a 5-second Undo.
+- A white launch screen with the chrome star covers start-up.
+
