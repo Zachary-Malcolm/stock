@@ -2,7 +2,7 @@
    The page itself: network first (so updates arrive), cached copy when offline.
    Libraries and fonts: cache first (they never change at a given URL).
    The closet itself is never here: it lives in IndexedDB on the device. */
-var CACHE = "stock-v1";
+var CACHE = "stock-v2";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-180.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (req.mode === "navigate" || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname))) {
-    e.respondWith(fetch(req).then(function (res) {
+    e.respondWith(fetch(req, { cache: "no-store" }).then(function (res) {
       var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });
       return res;
     }).catch(function () { return caches.match("./index.html"); }));

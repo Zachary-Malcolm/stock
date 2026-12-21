@@ -80,3 +80,9 @@ copy is only the code. Keep a backup now and then (menu → Download backup).
 - Deleting a piece or a fit happens at once, with a 5-second Undo.
 - A white launch screen with the chrome star covers start-up.
 
+## Releasing an update
+
+Bump `<meta name="stock-build" content="...">` in `index.html` with every release, then
+push `main`. Installed copies check for a new build on launch and whenever they come back
+to the front, and reload into it (postponed while the add screen or a menu is open).
+
