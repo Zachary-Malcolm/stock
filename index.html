@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22c">
+<meta name="stock-build" content="2026-12-22d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -1190,9 +1190,10 @@ function hiding(){return layersHidden&&torsoOn().length>1;}
 function boxOf(s){
   if(hiding()){
     var ord=torsoOn(),at=ord.indexOf(s.id);
-    if(at===0)return {l:12,t:21,w:62,h:32};
-    if(at===1)return {l:77,t:24,w:18,h:15};
-    if(at===2)return {l:80,t:41.5,w:12,h:10};
+    /* centred over the bottoms (bottom box is centred at 50%), windows tucked to the right */
+    if(at===0)return {l:22,t:21,w:56,h:32};
+    if(at===1)return {l:79.5,t:24,w:17,h:14};
+    if(at===2)return {l:82,t:40,w:12,h:10};
     if(s.id==="acc")return {l:4,t:56,w:18,h:15};
   }
   var m=!!(cur.mid&&byId(cur.mid)),o=!!(cur.outer&&byId(cur.outer));
