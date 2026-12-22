@@ -197,3 +197,7 @@ The chrome objects could still vanish on iPhone. Two fixes:
 - Why: the old switch hid a page and its chrome canvas, then put it back. The watchdog reads canvas pixels, so it can't see a canvas that is drawn but not shown. Not reproduced on a desktop browser; this removes the hide/show altogether.
 - A stage that was away for over 250 ms returns on a brand-new canvas (`freshCanvas`). Visibility is measured each frame (`onScreen`), not taken from an IntersectionObserver.
 - The bottom of the menu shows the version and how many times the watchdog restarted the 3D.
+
+## The ball reacts (2026-12-23)
+- **Flick**: `stage(..., {grab:true})` adds a round `.ballhit` over the ball (or pass an element, as Today does with its board). Sideways drags turn it and it keeps the speed it was let go with; up/down still scrolls, and swipes beside the ball still change page.
+- **Burst**: `stage.burst(n)` stretches the spikes from their roots on a loose spring (vertex attribute `push`, uniform `burst`, in `chromeMat`). Fired by tapping the ball, adding a piece, "Wear this" and "Wore it today". Off with reduced motion.

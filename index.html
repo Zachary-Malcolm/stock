@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-23c">
+<meta name="stock-build" content="2026-12-23d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -138,6 +138,10 @@ select.sel{appearance:none;-webkit-appearance:none;border:0;background:transpare
 .card:hover .pic img{transform:scale(1.06) rotate(-1.5deg);}
 .card .pic{contain:paint;}
 .stage3d{contain:strict;}
+/* the part of the ball a finger can grab: sideways spins it, up and down still scrolls the page */
+.ballhit{position:absolute;left:50%;top:50%;height:66%;max-width:80%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;touch-action:pan-y;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.ballhit:active{cursor:grabbing;}
+.tboard{touch-action:pan-y;}
 .card .tag{position:absolute;left:10px;top:10px;}
 .card .fav{position:absolute;right:12px;top:10px;font-size:13px;}
 .card .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;}
@@ -721,11 +725,18 @@ function studioEnv(renderer,tint){
   var tex=pm.fromScene(sc,0.035).texture;pm.dispose();
   return tex;
 }
-function chromeMat(env){return new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.13,envMap:env,envMapIntensity:1.15});}
+function chromeMat(env){
+  var m=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.13,envMap:env,envMapIntensity:1.15});
+  /* spikes stretch from their roots, on the GPU: burst 0 is the normal shape */
+  m.burst={value:0};
+  m.onBeforeCompile=function(sh){sh.uniforms.burst=m.burst;
+    sh.vertexShader="attribute vec3 push;uniform float burst;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=push*burst;");};
+  return m;
+}
 function spikeAt(group,geo,mat,dir,base,len,thick){
   var m=new THREE.Mesh(geo,mat);m.scale.set(thick,len,thick);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
-  m.position.copy(dir).multiplyScalar(base+len/2);group.add(m);
+  m.position.copy(dir).multiplyScalar(base+len/2);m.userData.spike={dir:dir.clone(),base:base,len:len};group.add(m);
 }
 function buildAsset(kind,mat,seed){
   var g=new THREE.Group(),r=rng(seed||7),cone=new THREE.ConeGeometry(1,1,7,1);
@@ -757,13 +768,16 @@ function mergeGroup(g,mat){
     m.updateMatrix();
     if(owned.indexOf(m.geometry)<0)owned.push(m.geometry);
     var geo=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();
-    geo.applyMatrix4(m.matrix);parts.push(geo);total+=geo.attributes.position.count;
+    geo.applyMatrix4(m.matrix);geo.spike=m.userData.spike;parts.push(geo);total+=geo.attributes.position.count;
   });
-  var pos=new Float32Array(total*3),nor=new Float32Array(total*3),o=0;
-  parts.forEach(function(geo){pos.set(geo.attributes.position.array,o*3);nor.set(geo.attributes.normal.array,o*3);o+=geo.attributes.position.count;geo.dispose();});
+  var pos=new Float32Array(total*3),nor=new Float32Array(total*3),push=new Float32Array(total*3),o=0;
+  parts.forEach(function(geo){pos.set(geo.attributes.position.array,o*3);nor.set(geo.attributes.normal.array,o*3);
+    if(geo.spike){var a=geo.attributes.position.array,k=geo.spike,d=k.dir;
+      for(var i=0;i<a.length;i+=3){var t=Math.max(0,Math.min(1,(a[i]*d.x+a[i+1]*d.y+a[i+2]*d.z-k.base)/k.len));push[o*3+i]=d.x*t;push[o*3+i+1]=d.y*t;push[o*3+i+2]=d.z*t;}}
+    o+=geo.attributes.position.count;geo.dispose();});
   owned.forEach(function(geo){geo.dispose();});
   var merged=new THREE.BufferGeometry();
-  merged.setAttribute("position",new THREE.BufferAttribute(pos,3));merged.setAttribute("normal",new THREE.BufferAttribute(nor,3));
+  merged.setAttribute("position",new THREE.BufferAttribute(pos,3));merged.setAttribute("normal",new THREE.BufferAttribute(nor,3));merged.setAttribute("push",new THREE.BufferAttribute(push,3));
   var out=new THREE.Group();out.add(new THREE.Mesh(merged,mat));return out;
 }
 /* the garment cutout as a puffed surface: alpha → distance field → height, front and back */
@@ -792,7 +806,7 @@ function tintOf(name){
   for(var i=0;i<COLORS.length;i++)if(COLORS[i][0]===name)return new THREE.Color(COLORS[i][1][0]/255,COLORS[i][1][1]/255,COLORS[i][1][2]/255);
   return null;
 }
-var NOSTAGE={spin:function(){},dispose:function(){},release:function(cb){if(cb)cb();},settle:function(cb){cb();},setPiece:function(){}};
+var NOSTAGE={spin:function(){},burst:function(){},dispose:function(){},release:function(cb){if(cb)cb();},settle:function(cb){cb();},setPiece:function(){}};
 /* ONE WebGL context for the whole app. iOS evicts the oldest context once a page holds a few
    and drops them under memory pressure: that blanked the chrome after some page changes.
    Every stage renders through this one renderer and copies its frame into its own 2D canvas,
@@ -862,9 +876,9 @@ function makeStage(el,kind,o){
   }
   var env=envFor(G,o.tint),mat=chromeMat(env),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);
   cam.position.set(0,0,o.dist||6.2);
-  var obj=buildAsset(kind,mat,o.seed),pivot=new THREE.Group();pivot.add(obj);scene.add(pivot);
+  var obj=buildAsset(kind,mat,o.seed),pivot=new THREE.Group(),free=new THREE.Group();free.add(obj);pivot.add(free);scene.add(pivot);
   if(o.tilt)obj.rotation.x=o.tilt;
-  if(o.__rot){obj.rotation.y=o.__rot[0];obj.rotation.z=o.__rot[1];o.__rot=null;}
+  if(o.__rot){obj.rotation.y=o.__rot[0];obj.rotation.z=o.__rot[1];free.quaternion.fromArray(o.__rot[2]);o.__rot=null;}
   var gp=new THREE.Group();scene.add(gp);
   var piece=null,pst={held:true,amp:0,puff:0,lit:0,settling:null,frames:0,shown:false,reveal:null};
   var st={alive:true,raf:0,t0:0,last:0,mx:0,my:0,tx:0,ty:0,vis:true,acc:0,n:0,rect:null,spin:o.spin==null?.35:o.spin,
@@ -900,6 +914,33 @@ function makeStage(el,kind,o){
   size();
   function onMove(e){var b=st.rect||(st.rect=el.getBoundingClientRect());st.tx=((e.clientX-b.left)/b.width-.5);st.ty=((e.clientY-b.top)/b.height-.5);}
   function onScroll(){st.rect=null;}
+  /* ---- flick: the ball turns under the finger and keeps the speed it was let go with ---- */
+  var wx=0,wy=0,drag=null,hit=null,made=false,dq=new THREE.Quaternion(),ax=new THREE.Vector3(),bp=0,bv=0;
+  function turn(x,y){var a=Math.hypot(x,y);if(a<1e-6)return;ax.set(x/a,y/a,0);dq.setFromAxisAngle(ax,a);free.quaternion.premultiply(dq).normalize();}
+  function gDown(e){if(drag||e.button>0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:e.timeStamp,t0:e.timeStamp,vx:0,vy:0,on:false};}
+  function gMove(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    if(!drag.on){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6)return;
+      if(e.pointerType==="touch"&&Math.abs(e.clientY-drag.y0)>=Math.abs(e.clientX-drag.x0)){drag=null;return;}   /* up or down: the page scrolls */
+      drag.on=true;wx=wy=0;drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;try{hit.setPointerCapture(e.pointerId);}catch(_){}return;}
+    var k=1/Math.max(60,(hit.clientHeight||200)*.45),rx=(e.clientY-drag.y)*k,ry=(e.clientX-drag.x)*k,dt=Math.max(.004,(e.timeStamp-drag.t)/1000);
+    turn(rx,ry);drag.vx+=(rx/dt-drag.vx)*.45;drag.vy+=(ry/dt-drag.vy)*.45;
+    drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;
+  }
+  function gUp(e){
+    if(!drag||e.pointerId!==drag.id)return;var g=drag;drag=null;
+    if(e.type==="pointercancel")return;
+    if(!g.on){if(e.timeStamp-g.t0<350)h.burst(5);return;}
+    if(reduceMotion||e.timeStamp-g.t>90)return;       /* held still before letting go: no throw */
+    var v=Math.hypot(g.vx,g.vy),c=v>16?16/v:1;wx=g.vx*c;wy=g.vy*c;
+  }
+  /* sideways belongs to the ball, not to the page swipe behind it */
+  function gTouch(e){if(!drag||e.touches.length!==1)return;var t=e.touches[0];if(e.cancelable&&(drag.on||Math.abs(t.clientX-drag.x0)>Math.abs(t.clientY-drag.y0)))e.preventDefault();}
+  var GE=[["pointerdown",gDown],["pointermove",gMove],["pointerup",gUp],["pointercancel",gUp]];
+  if(o.grab){
+    if(o.grab===true){hit=document.createElement("div");hit.className="ballhit";hit.setAttribute("aria-hidden","true");el.appendChild(hit);made=true;}else hit=o.grab;
+    GE.forEach(function(x){hit.addEventListener(x[0],x[1]);});hit.addEventListener("touchmove",gTouch,{passive:false});
+  }
   window.addEventListener("pointermove",onMove,{passive:true});
   window.addEventListener("scroll",onScroll,{passive:true,capture:true});
   /* measured, not observed: an IntersectionObserver can stay stuck on "away" */
@@ -926,9 +967,13 @@ function makeStage(el,kind,o){
     var intro=Math.min(1,(now-st.t0)/1400),e=1-Math.pow(1-intro,4);
     st.mx+=(st.tx-st.mx)*.06;st.my+=(st.ty-st.my)*.06;
     if(!reduceMotion){obj.rotation.y+=dt*st.spin;obj.rotation.z+=dt*st.spin*(o.roll||.15);}
+    if(!drag||!drag.on){if(wx||wy){turn(wx*dt,wy*dt);var fr=Math.exp(-dt*1.15);wx*=fr;wy*=fr;if(Math.hypot(wx,wy)<.02)wx=wy=0;}}
+    /* burst: a loose spring, stepped finely so it behaves the same at any frame rate */
+    if(bp||bv){for(var q=0;q<4;q++){bv+=(-150*bp-9*bv)*dt/4;bp+=bv*dt/4;}if(Math.abs(bp)<.001&&Math.abs(bv)<.01)bp=bv=0;}
+    mat.burst.value=Math.max(-.3,Math.min(.6,bp*1.6));
     pivot.rotation.x=st.my*.5;pivot.rotation.y=st.mx*.7;
     pivot.position.y=Math.sin(now/1600)*.06;
-    var s=(o.scale||1)*(o.piece?e:.55+.45*e);pivot.scale.setScalar(Math.max(.001,s));
+    var s=(o.scale||1)*(o.piece?e:.55+.45*e);pivot.scale.setScalar(Math.max(.001,s*(1-.3*Math.max(0,mat.burst.value))));
     if(piece){
       var on=pst.held?0:1,rate=Math.min(1,dt*(pst.settling?7:2.4));
       pst.amp+=((reduceMotion?0:on)-pst.amp)*rate;pst.puff+=(on-pst.puff)*rate;pst.lit+=(on-pst.lit)*rate;
@@ -959,7 +1004,8 @@ function makeStage(el,kind,o){
   var ro=window.ResizeObserver?new ResizeObserver(size):null;if(ro)ro.observe(el);
   var h={
     slot:slot,cvs:cvs,
-    rot:function(){return [obj.rotation.y,obj.rotation.z];},
+    rot:function(){return [obj.rotation.y,obj.rotation.z,free.quaternion.toArray()];},
+    burst:function(n){if(!reduceMotion&&!st.away)bv+=n||6;},
     /* for the watchdog: "idle" (not meant to be drawing), "ok", "stalled" (should draw but isn't) or "blank" (draws nothing) */
     health:function(){
       if(!st.alive||document.hidden||!el.offsetParent||(o.base&&overlayUp()))return "idle";
@@ -983,6 +1029,7 @@ function makeStage(el,kind,o){
       if(!st.alive)return;
       st.alive=false;cancelAnimationFrame(st.raf);
       window.removeEventListener("pointermove",onMove);window.removeEventListener("scroll",onScroll,{capture:true});
+      if(hit){GE.forEach(function(x){hit.removeEventListener(x[0],x[1]);});hit.removeEventListener("touchmove",gTouch);if(made)hit.remove();}
       if(ro)ro.disconnect();
       dropPiece();scene.traverse(function(c){if(c.geometry)c.geometry.dispose();});mat.dispose();
       if(!keep&&cvs.parentNode===el){cvs.remove();cvs.width=cvs.height=0;}
@@ -1003,6 +1050,7 @@ function stage(el,kind,o){
     settle:function(cb){inner.settle(cb);},
     setPiece:function(u){o.piece=u;inner.setPiece(u);},
     spin:function(v){o.spin=v;if(inner.spin)inner.spin(v);},
+    burst:function(n){if(inner.burst)inner.burst(n);},
     dispose:function(){outer.dead=true;inner.dispose();},
     rebuild:function(){
       if(outer.dead||inner===NOSTAGE)return;
@@ -1062,7 +1110,7 @@ function enter(handle){
   if(authStage){authStage.dispose();authStage=null;}
   vt(function(){
     $("#auth").hidden=true;$("#app").hidden=false;render();moveBar();
-    if(!closetStage)closetStage=stage($("#closetStage"),"star",{slot:"closet",base:true,dist:6.4,seed:11,scale:1.3});
+    if(!closetStage)closetStage=stage($("#closetStage"),"star",{slot:"closet",base:true,grab:true,dist:6.4,seed:11,scale:1.3});
   });
   setPage("closet");setTimeout(function(){prep("fits");},300);
   setTimeout(function(){if(quiet()&&todayDue())openToday();},650);
@@ -1073,7 +1121,7 @@ function signOut(){
   [closetStage,fitStage].forEach(function(s){if(s)s.dispose();});closetStage=fitStage=null;
   dirty.fits=true;cur={};setPage("closet");jump(false);
   $("#app").hidden=true;$("#auth").hidden=false;$("#handle").value="";
-  authStage=stage($("#authStage"),"star",{slot:"auth",dist:8.2,seed:3});
+  authStage=stage($("#authStage"),"star",{slot:"auth",grab:true,dist:8.2,seed:3});
 }
 
 /* ---------- closet ---------- */
@@ -1277,7 +1325,7 @@ function buildDetail(it){
   }
   function paintCats(){$("#dCats").innerHTML=CATS.map(function(c){return '<button class="opt" type="button" data-c="'+c.id+'" aria-pressed="'+(it.cat===c.id)+'">'+c.label+'</button>';}).join("");}
   paint();paintCats();
-  $("#dWear").addEventListener("click",function(){if(it.lastWorn===today()){unwear(it);toast("Undone");}else{wear(it);toast("Logged for today");}save();paint();});
+  $("#dWear").addEventListener("click",function(){if(it.lastWorn===today()){unwear(it);toast("Undone");}else{wear(it);toast("Logged for today");if(detailStage)detailStage.burst(6);}save();paint();});
   $("#dFav").addEventListener("click",function(){it.fav=!it.fav;save();paint();});
   $("#dWash").addEventListener("click",function(){it.wash=!it.wash;save();paint();toast(it.wash?"In the wash. Shuffle will skip it":"Back in rotation");});
   $("#dCols").addEventListener("click",function(e){var c=e.target.closest("[data-col]");if(!c)return;it.color=c.dataset.col;save();paint();});
@@ -1655,7 +1703,7 @@ function openToday(){
   $("#tDate").textContent=DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()]+" · "+d.getFullYear();
   var ov=$("#today");ov.classList.remove("closing");ov.hidden=false;$("#tScroll").scrollTop=0;
   paintToday(false);
-  if(!todayStage)todayStage=stage($("#tStage"),"star",{slot:"today",dist:6.6,seed:11,scale:1.05,spin:.35});
+  if(!todayStage)todayStage=stage($("#tStage"),"star",{slot:"today",grab:$("#tBoard"),dist:6.6,seed:11,scale:1.05,spin:.35});
 }
 var TORD=["head","outer","mid","top","bottom","shoes","acc"];
 function paintToday(anim){
@@ -1675,13 +1723,16 @@ function closeToday(after){
 $("#tClose").addEventListener("click",function(){closeToday();});
 $("#tShuffle").addEventListener("click",function(){todaySl=pickFit();todayN++;paintToday(true);});
 $("#tWear").addEventListener("click",function(){
-  var sl=todaySl;logFit(sl);
+  if(this.disabled)return;var btn=this,sl=todaySl;logFit(sl);
   Object.keys(sl).forEach(function(k){var it=byId(sl[k]);if(it)wear(it);});
   cur=JSON.parse(JSON.stringify(sl));save();
-  closeToday(function(){
+  /* let the ball react before the page moves on */
+  btn.disabled=true;btn.textContent="Logged ✓";if(todayStage)todayStage.burst(7);
+  setTimeout(function(){closeToday(function(){
     if(!onFits())tab("fits");else{renderFit();renderSaved();}
     render();toast("Logged for today");
-  });
+    btn.disabled=false;btn.textContent="Wear this";
+  });},reduceMotion?0:650);
 });
 swipeDown($("#today"),$("#tScroll"),dropToday);
 /* left open overnight: show it when the app comes back on a new day */
@@ -2084,6 +2135,7 @@ function review(S){
       if(t)t.finished.then(clr,clr);else clr();
     }
     toast(many?"Added "+many+" pieces":"Added to your closet");
+    setTimeout(function(){if(closetStage)closetStage.burst(7);},750);
   });
 }
 
@@ -2116,7 +2168,7 @@ openStore(function(){
   var sp=$("#splash");if(sp)setTimeout(function(){sp.classList.add("out");setTimeout(function(){sp.remove();},600);},220);
   var session=store.get("stock:user");
   if(session)enter(session);
-  else{$("#auth").hidden=false;authStage=stage($("#authStage"),"star",{slot:"auth",dist:8.2,seed:3});}
+  else{$("#auth").hidden=false;authStage=stage($("#authStage"),"star",{slot:"auth",grab:true,dist:8.2,seed:3});}
 });
 })();
 </script>
