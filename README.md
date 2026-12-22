@@ -186,3 +186,8 @@ pieces are never flagged. Sorted longest-idle first; cards show "Last worn 3mo a
 ## Shuffle moment + Today
 - **Shuffle**: each slot flicks through the other pieces that could go there (skipping the wash), then they land one by one from the top while the chrome halo spins up and winds down. `flick(imgs, stage, baseSpin)`; stages have `spin(v)`. Off with reduced motion.
 - **Today**: the first open each day (if nothing is logged yet) shows a suggested fit over the spiky ball. **Wear this** logs it and opens Fits, **Shuffle** re-picks with the same flick. × or swipe down dismisses; the menu has **Today’s pick** to bring it back. Shown-once flag: localStorage `stock:today:<user>`.
+
+## 3D watchdog (2026-12-22)
+The chrome objects could still vanish on iPhone. Two fixes:
+- **Canvas memory**: iOS caps total canvas memory and frees canvases lazily. Cutout refining made several full-size canvases every 160 ms, which could push the app over the cap; past it, canvases come up blank. Every temporary canvas is now zeroed as soon as it's used (`freeCv`).
+- **Watchdog**: every 1.5 s each on-screen stage reports `health()`: idle, ok, stalled (should draw but hasn't for 1.5 s) or blank (reads back no pixels through a 16×16 probe). Two bad checks in a row rebuild the whole renderer (at most every 4 s), reusing each canvas and angle. It also checks right after the app returns from the background. A failed frame no longer kills a stage.

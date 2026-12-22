@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22i">
+<meta name="stock-build" content="2026-12-22j">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -660,12 +660,14 @@ function attachImages(){
   });
 }
 /* grid thumbnails: 360px, made in the background for any piece that lacks one */
+/* iOS has a hard cap on total canvas memory and frees canvases lazily: zero them as soon as we're done */
+function freeCv(){for(var i=0;i<arguments.length;i++){var c=arguments[i];if(c){c.width=0;c.height=0;}}}
 function makeThumb(src){
   return loadImg(src).then(function(im){
     var S=360,c=document.createElement("canvas");c.width=c.height=S;
     var x=c.getContext("2d"),k=Math.min(S/im.width,S/im.height),w=im.width*k,h=im.height*k;
     x.imageSmoothingQuality="high";x.drawImage(im,(S-w)/2,(S-h)/2,w,h);
-    var u=c.toDataURL("image/webp",.8);return u.indexOf("data:image/webp")===0?u:c.toDataURL("image/png");
+    var u=c.toDataURL("image/webp",.8);if(u.indexOf("data:image/webp")!==0)u=c.toDataURL("image/png");freeCv(c);return u;
   });
 }
 var thumbing=false;
@@ -757,7 +759,7 @@ function mergeGroup(g,mat){
 /* the garment cutout as a puffed surface: alpha → distance field → height, front and back */
 function inflateGeo(img){
   var N=110,cv=document.createElement("canvas");cv.width=cv.height=N;var cx=cv.getContext("2d");cx.drawImage(img,0,0,N,N);
-  var px=cx.getImageData(0,0,N,N).data,n=N*N,ins=new Uint8Array(n),d=new Float32Array(n),i,x,y;
+  var px=cx.getImageData(0,0,N,N).data;freeCv(cv);var n=N*N,ins=new Uint8Array(n),d=new Float32Array(n),i,x,y;
   for(i=0;i<n;i++){ins[i]=px[i*4+3]>110?1:0;d[i]=ins[i]?1e4:0;}
   for(y=0;y<N;y++)for(x=0;x<N;x++){if(x===0||y===0||x===N-1||y===N-1){i=y*N+x;if(d[i])d[i]=1;}}
   for(y=0;y<N;y++)for(x=0;x<N;x++){i=y*N+x;if(!d[i])continue;var v=d[i];if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-N]+1);if(x>0)v=Math.min(v,d[i-N-1]+1.414);if(x<N-1)v=Math.min(v,d[i-N+1]+1.414);}d[i]=v;}
@@ -786,7 +788,7 @@ var NOSTAGE={spin:function(){},dispose:function(){},release:function(cb){if(cb)c
    Every stage renders through this one renderer and copies its frame into its own 2D canvas,
    which keeps its last picture even if the GPU context goes; the context is then rebuilt. */
 var GL=null,LIVE={},detailEl=null,addEl=null,glFixT=0;
-function overlayUp(){detailEl=detailEl||$("#detail");addEl=addEl||$("#add");return !detailEl.hidden||!addEl.hidden;}
+function overlayUp(){detailEl=detailEl||$("#detail");addEl=addEl||$("#add");var td=$("#today");return !detailEl.hidden||!addEl.hidden||!!(td&&!td.hidden);}
 function gl3(){
   if(GL)return GL;
   var r=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -799,12 +801,26 @@ function gl3(){
 }
 var GL_PR=Math.min(window.devicePixelRatio||1,1.75);
 function fixGL(ms){clearTimeout(glFixT);glFixT=setTimeout(rebuildGL,ms);}
+/* a tiny canvas the watchdog reads the stages through (reading a stage's own canvas would slow it down) */
+var PROBE=null;function probe(){if(!PROBE){var c=document.createElement("canvas");c.width=c.height=16;PROBE={c:c,x:c.getContext("2d",{willReadFrequently:true})};}return PROBE;}
+/* WATCHDOG. Whatever the cause (a context iOS dropped without saying, a canvas it wiped, an observer
+   that never reported back), a chrome object that should be on screen and isn't gets the
+   whole renderer rebuilt within a few seconds, from the same canvas and the same angle. */
+var guardBad=0,guardLast=0;
+function guard(){
+  if(document.hidden||!stages.length)return;
+  var bad=false;
+  stages.slice().forEach(function(h){var s="ok";try{s=h.health?h.health():"ok";}catch(e){}if(s==="blank"||s==="stalled")bad=true;});
+  guardBad=bad?guardBad+1:0;
+  if(guardBad>=2&&Date.now()-guardLast>4000){guardBad=0;guardLast=Date.now();rebuildGL();}
+}
+setInterval(guard,1500);
 function rebuildGL(){
   if(document.hidden)return;           /* finish when the app is back on screen */
   var old=GL;GL=null;
   if(old){try{old.r.dispose();}catch(e){}try{old.r.forceContextLoss();}catch(e){}}
   try{gl3();if(GL.r.getContext().isContextLost())throw 0;}catch(e){GL=null;fixGL(1500);return;}
-  stages.slice().forEach(function(h){if(h.outer)h.outer.rebuild();});
+  stages.slice().forEach(function(h){try{if(h.outer)h.outer.rebuild();}catch(e){}});
 }
 function fitGL(G,w,h){
   if(w>G.W||h>G.H){G.W=Math.max(G.W,w);G.H=Math.max(G.H,h);G.r.setSize(G.W,G.H,false);}
@@ -841,7 +857,8 @@ function makeStage(el,kind,o){
   if(o.__rot){obj.rotation.y=o.__rot[0];obj.rotation.z=o.__rot[1];o.__rot=null;}
   var gp=new THREE.Group();scene.add(gp);
   var piece=null,pst={held:true,amp:0,puff:0,lit:0,settling:null,frames:0,shown:false,reveal:null};
-  var st={alive:true,raf:0,t0:0,last:0,mx:0,my:0,tx:0,ty:0,vis:true,acc:0,n:0,rect:null,spin:o.spin==null?.35:o.spin};
+  var st={alive:true,raf:0,t0:0,last:0,mx:0,my:0,tx:0,ty:0,vis:true,acc:0,n:0,rect:null,spin:o.spin==null?.35:o.spin,
+    born:performance.now()-(warm?2000:0),lastDraw:performance.now(),blank:0};
   function placePiece(){
     if(!piece||!o.pieceEl)return;
     var er=el.getBoundingClientRect(),ir=o.pieceEl.getBoundingClientRect();if(!er.height||!ir.height)return;
@@ -905,9 +922,13 @@ function makeStage(el,kind,o){
     }
     /* reveal: draw the 3D piece in the same frame the photo is hidden */
     if(pst.reveal&&piece){piece.material.colorWrite=true;piece.material.depthWrite=true;pst.shown=true;}
-    fitGL(G,dw,dh);renderer.setViewport(0,0,dw,dh);
-    renderer.render(scene,cam);
-    ctx2.clearRect(0,0,dw,dh);ctx2.drawImage(renderer.domElement,0,G.H-dh,dw,dh,0,0,dw,dh);
+    if(!ctx2){ctx2=cvs.getContext("2d");if(!ctx2)return;}
+    try{
+      fitGL(G,dw,dh);renderer.setViewport(0,0,dw,dh);
+      renderer.render(scene,cam);
+      ctx2.clearRect(0,0,dw,dh);ctx2.drawImage(renderer.domElement,0,G.H-dh,dw,dh,0,0,dw,dh);
+      st.lastDraw=now;
+    }catch(err){G.lost=true;fixGL(350);return;}
     if(pst.reveal&&pst.shown){var rv=pst.reveal;pst.reveal=null;pst.held=false;rv();}
     if(!st.shown){st.shown=1;cvs.style.opacity=1;}
     if(piece){
@@ -921,6 +942,21 @@ function makeStage(el,kind,o){
   var h={
     slot:slot,cvs:cvs,
     rot:function(){return [obj.rotation.y,obj.rotation.z];},
+    /* for the watchdog: "idle" (not meant to be drawing), "ok", "stalled" (should draw but isn't) or "blank" (draws nothing) */
+    health:function(){
+      if(!st.alive||document.hidden||!el.offsetParent||(o.base&&overlayUp()))return "idle";
+      var r=el.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)return "idle";
+      st.vis=true;                       /* on screen, whatever a stale observer last said */
+      if(!dw)size();
+      var t=performance.now();if(t-st.born<2600)return "ok";
+      if(t-st.lastDraw>1500)return "stalled";
+      if(!dw||!dh)return "ok";
+      try{
+        var P=probe();P.x.clearRect(0,0,16,16);P.x.drawImage(cvs,0,0,dw,dh,0,0,16,16);
+        var d=P.x.getImageData(0,0,16,16).data;for(var i=3;i<d.length;i+=4)if(d[i]>6)return "ok";
+      }catch(e){return "ok";}
+      return "blank";
+    },
     spin:function(v){st.spin=v;},
     release:function(cb){if(pst.shown){pst.held=false;if(cb)cb();return;}pst.reveal=cb||function(){};},
     /* back to exactly flat and unlit, so the photo can take over invisibly */
@@ -964,9 +1000,11 @@ function stage(el,kind,o){
 /* back from the background: if the context went while away, rebuild it now */
 document.addEventListener("visibilitychange",function(){
   if(document.hidden)return;
-  if(GL){try{if(GL.lost||GL.r.getContext().isContextLost())fixGL(0);}catch(e){}}
+  if(GL){try{if(GL.lost||GL.r.getContext().isContextLost())fixGL(0);}catch(e){fixGL(0);}}
   else if(stages.length)fixGL(0);
+  guardBad=1;setTimeout(guard,700);
 });
+window.addEventListener("pageshow",function(e){if(e.persisted){guardBad=1;setTimeout(guard,700);}});
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
 
@@ -1491,7 +1529,7 @@ function fitImage(sl,name){
     var words=on.slice().sort(function(a,b){return ORD.indexOf(a.id)-ORD.indexOf(b.id);}).map(function(s,i){return num(i+1)+" "+byId(sl[s.id]).name.toUpperCase();}),line="",y=1262,lines=0;
     words.forEach(function(w){var t=line?line+"   ·   "+w:w;if(x.measureText(t).width>W-M*2&&line){x.fillText(line,M,y);y+=32;lines++;line=w;}else line=t;});
     if(line&&lines<2)x.fillText(line,M,y);
-    return new Promise(function(res){c.toBlob(function(b){res(b);},"image/png");});
+    return new Promise(function(res){c.toBlob(function(b){freeCv(c);res(b);},"image/png");});
   });
 }
 /* a preview sheet first: the share sheet needs a tap of its own on iPhone */
@@ -1799,6 +1837,7 @@ function finalize(S){
   }
   var color="grey",mx=0,nm;for(nm in votes){if(votes[nm]>mx){mx=votes[nm];color=nm;}}
   var url=out.toDataURL("image/webp",.84);if(url.indexOf("data:image/webp")!==0)url=out.toDataURL("image/png");
+  freeCv(c,out,typeof hc!=="undefined"?hc:null,typeof mk!=="undefined"?mk:null);
   return {img:url,color:color,ratio:bw/bh};
 }
 function analyze(file){
@@ -1814,7 +1853,7 @@ function analyze(file){
       var cut=clear/(w*h)>.04&&edgeClear/edge>.6;
       var c=document.createElement("canvas");c.width=w;c.height=h;var x=c.getContext("2d");
       x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
-      var S={w:w,h:h,orig:new Uint8ClampedArray(x.getImageData(0,0,w,h).data),alpha:null,note:"",src:img};
+      var S={w:w,h:h,orig:new Uint8ClampedArray(x.getImageData(0,0,w,h).data),alpha:null,note:"",src:img};freeCv(t,c);
       if(cut){
         S.alpha=new Uint8Array(w*h);for(i=0;i<w*h;i++)S.alpha[i]=td[i*4+3];
         S.cutout=true;S.alpha0=new Uint8Array(S.alpha);resolve(S);return;
