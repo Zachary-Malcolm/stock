@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-23e">
+<meta name="stock-build" content="2026-12-23f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -315,6 +315,8 @@ input[type=range]{width:100%;accent-color:var(--ink);}
 .card.pressing .pic{transform:scale(.95);transition-duration:.5s;}
 .card.washing .pic img.ld,.card.washing .pic img{opacity:.28;filter:grayscale(.6) drop-shadow(0 14px 16px rgba(0,0,0,.08));}
 .card .wash{position:absolute;left:10px;bottom:9px;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mid);}
+.washblob{position:relative;height:min(56vw,260px);margin:-14px -18px 6px;}
+.washblob .ballhit{height:78%;}
 .washbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 6px;}
 .washbar span{font-size:10.5px;}
 .pitem.washing img{opacity:.3;}
@@ -466,6 +468,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
         </div>
         <div class="filters mono" id="filters" role="group" aria-label="Filter by type"></div>
       </div>
+      <div class="stage3d washblob" id="washBlob" hidden></div>
       <div class="grid" id="grid"></div>
     </section>
     </div><div class="page" id="pgFits"><section class="view" id="viewFits">
@@ -733,6 +736,48 @@ function chromeMat(env){
     sh.vertexShader="attribute vec3 push;uniform float burst;\n"+sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed+=push*burst;");};
   return m;
 }
+/* liquid chrome: a sphere whose surface is moved on the GPU, with its normals worked out from the moved
+   surface so reflections flow. d0..d2 are the droplets: the skin swells towards one as it leaves or returns */
+function liquidMat(env,amp){
+  var m=new THREE.MeshStandardMaterial({color:0xffffff,metalness:1,roughness:.07,envMap:env,envMapIntensity:1.2});
+  m.u={time:{value:0},amp:{value:amp},d0:{value:new THREE.Vector4(0,1,0,0)},d1:{value:new THREE.Vector4(0,1,0,0)},d2:{value:new THREE.Vector4(0,1,0,0)}};
+  m.onBeforeCompile=function(sh){
+    sh.uniforms.lqT=m.u.time;sh.uniforms.lqA=m.u.amp;sh.uniforms.lq0=m.u.d0;sh.uniforms.lq1=m.u.d1;sh.uniforms.lq2=m.u.d2;
+    sh.vertexShader=["uniform float lqT;uniform float lqA;uniform vec4 lq0;uniform vec4 lq1;uniform vec4 lq2;",
+      "float lqR(vec3 p){float t=lqT;",
+      " vec3 q=p+.45*vec3(sin(p.y*2.1+t*.9),sin(p.z*2.3-t*.7),sin(p.x*1.9+t*.8));",
+      " float n=sin(q.x*2.2+t*1.1)*.5+sin(q.y*2.7-t*.9)*.35+sin(q.z*3.1+t*1.3)*.3+sin((q.x+q.y-q.z)*4.2+t*1.7)*.14;",
+      " float b=lq0.w*exp(9.*(dot(p,lq0.xyz)-1.))+lq1.w*exp(9.*(dot(p,lq1.xyz)-1.))+lq2.w*exp(9.*(dot(p,lq2.xyz)-1.));",
+      " return 1.+lqA*n+b;}",""].join("\n")+sh.vertexShader
+      .replace("#include <beginnormal_vertex>",["vec3 lqP=normalize(position);vec3 lqU=normalize(cross(lqP,abs(lqP.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.)));vec3 lqV=cross(lqP,lqU);",
+        "vec3 lqC=lqP*lqR(lqP);vec3 lqE=normalize(lqP+lqU*.02);vec3 lqF=normalize(lqP+lqV*.02);",
+        "vec3 objectNormal=normalize(cross(lqE*lqR(lqE)-lqC,lqF*lqR(lqF)-lqC));if(dot(objectNormal,lqP)<0.)objectNormal=-objectNormal;"].join("\n"))
+      .replace("#include <begin_vertex>","vec3 transformed=lqC;");
+  };
+  return m;
+}
+function buildLiquid(env,seed){
+  var g=new THREE.Group(),r=rng(seed||7),body=liquidMat(env,.13),skin=liquidMat(env,.07),drops=[];
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(1,112,72),body));
+  for(var i=0;i<3;i++){
+    var m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),skin);g.add(m);
+    drops.push({m:m,size:.13+r()*.09,axis:new THREE.Vector3(r()-.5,1.2,r()-.5).normalize(),dir:new THREE.Vector3(1,(r()-.5)*1.1,r()-.5).normalize(),turn:.22+r()*.16,ph:i/3*Math.PI*2,rate:.42+r()*.12,p:new THREE.Vector3()});
+  }
+  var T=0;
+  /* energy: how hard it was just flicked or tapped */
+  g.userData.tick=function(dt,energy){
+    T+=dt*(1+energy*1.2);body.u.time.value=T;skin.u.time.value=T*1.4;body.u.amp.value=.13+Math.min(.16,energy*.16);
+    drops.forEach(function(d,i){
+      /* each droplet sinks into the body, then pulls free again */
+      var out=.5-.5*Math.cos(T*d.rate+d.ph),far=.62+out*.95;
+      d.p.copy(d.dir).applyAxisAngle(d.axis,T*d.turn+d.ph);
+      d.m.position.copy(d.p).multiplyScalar(far);d.m.scale.setScalar(d.size*(.75+.35*out));
+      var near=Math.exp(-Math.pow((far-1.12)/.2,2));body.u["d"+i].value.set(d.p.x,d.p.y,d.p.z,.34*near);
+    });
+  };
+  g.userData.free=function(){body.dispose();skin.dispose();};
+  g.userData.tick(0,0);return g;
+}
 function spikeAt(group,geo,mat,dir,base,len,thick){
   var m=new THREE.Mesh(geo,mat);m.scale.set(thick,len,thick);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
@@ -876,7 +921,7 @@ function makeStage(el,kind,o){
   }
   var env=envFor(G,o.tint),mat=chromeMat(env),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,50);
   cam.position.set(0,0,o.dist||6.2);
-  var obj=buildAsset(kind,mat,o.seed),pivot=new THREE.Group(),free=new THREE.Group();free.add(obj);pivot.add(free);scene.add(pivot);
+  var obj=kind==="liquid"?buildLiquid(env,o.seed):buildAsset(kind,mat,o.seed),pivot=new THREE.Group(),free=new THREE.Group();free.add(obj);pivot.add(free);scene.add(pivot);
   if(o.tilt)obj.rotation.x=o.tilt;
   if(o.__rot){obj.rotation.y=o.__rot[0];obj.rotation.z=o.__rot[1];free.quaternion.fromArray(o.__rot[2]);o.__rot=null;}
   var gp=new THREE.Group();scene.add(gp);
@@ -970,6 +1015,7 @@ function makeStage(el,kind,o){
     /* burst: a loose spring, stepped finely so it behaves the same at any frame rate */
     if(bp||bv){for(var q=0;q<4;q++){bv+=(-150*bp-9*bv)*dt/4;bp+=bv*dt/4;}if(Math.abs(bp)<.001&&Math.abs(bv)<.01)bp=bv=0;}
     mat.burst.value=Math.max(-.3,Math.min(.6,bp*1.6));
+    if(obj.userData.tick)obj.userData.tick(reduceMotion?0:dt,Math.min(1,Math.abs(bp)*2.6+Math.hypot(wx,wy)*.06));
     pivot.rotation.x=st.my*.5;pivot.rotation.y=st.mx*.7;
     pivot.position.y=Math.sin(now/1600)*.06;
     var s=(o.scale||1)*(o.piece?e:.55+.45*e);pivot.scale.setScalar(Math.max(.001,s*(1-.3*Math.max(0,mat.burst.value))));
@@ -1030,7 +1076,7 @@ function makeStage(el,kind,o){
       window.removeEventListener("pointermove",onMove);window.removeEventListener("scroll",onScroll,{capture:true});
       if(hit){GE.forEach(function(x){hit.removeEventListener(x[0],x[1]);});hit.removeEventListener("touchmove",gTouch);if(made)hit.remove();}
       if(ro)ro.disconnect();
-      dropPiece();scene.traverse(function(c){if(c.geometry)c.geometry.dispose();});mat.dispose();
+      dropPiece();scene.traverse(function(c){if(c.geometry)c.geometry.dispose();});mat.dispose();if(obj.userData.free)obj.userData.free();
       if(!keep&&cvs.parentNode===el){cvs.remove();cvs.width=cvs.height=0;}
       if(LIVE[slot]===h)LIVE[slot]=null;
       stages=stages.filter(function(x){return x!==h;});
@@ -1096,7 +1142,7 @@ function removeDemo(){
 function migrate(old){return old.map(function(o){return mkItem(o.name||"Piece",o.cat||"other",o.color||"grey",o.img,[]);});}
 
 /* ---------- auth ---------- */
-var authStage=null,closetStage=null,fitStage=null,detailStage=null,addStage=null;
+var washStage=null,authStage=null,closetStage=null,fitStage=null,detailStage=null,addStage=null;
 function enter(handle){
   user=handle;store.set("stock:user",handle);
   var raw=store.get("stock2:items:"+user),old=store.get("stock:items:"+user);
@@ -1117,7 +1163,7 @@ function enter(handle){
 $("#authForm").addEventListener("submit",function(e){e.preventDefault();var h=$("#handle").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,"");if(!h){toast("Use letters or numbers");return;}enter(h);});
 function signOut(){
   store.del("stock:user");user=null;items=[];fits=[];log=[];closeSheet();
-  [closetStage,fitStage].forEach(function(s){if(s)s.dispose();});closetStage=fitStage=null;
+  [closetStage,fitStage,washStage].forEach(function(s){if(s)s.dispose();});washStage=null;$("#washBlob").hidden=true;closetStage=fitStage=null;
   dirty.fits=true;cur={};setPage("closet");jump(false);
   $("#app").hidden=true;$("#auth").hidden=false;$("#handle").value="";
   authStage=stage($("#authStage"),"star",{slot:"auth",grab:true,dist:8.2,seed:3});
@@ -1170,14 +1216,20 @@ function render(){
     '<div class="start"><span class="mono mid">00 / Pieces</span><h3 class="display metal">Start your closet</h3>'+
     '<p class="mid">Photograph a piece laid flat. It’s cut out, set in chrome and kept on this phone.</p>'+
     '<button class="pill" type="button" data-act="add">+ Add your first piece</button></div>');
-  fadeGrid();
+  fadeGrid();syncBlob();
 }
 $("#filters").addEventListener("click",function(e){var b=e.target.closest("[data-g]");if(!b)return;filter=b.dataset.g;render();});
+/* the liquid chrome lives only on the In the wash filter: made on the way in, gone on the way out */
+function syncBlob(){
+  var on=filter==="wash",el=$("#washBlob");
+  if(on&&!washStage){el.hidden=false;washStage=stage(el,"liquid",{slot:"wash",base:true,grab:true,dist:6.4,seed:17,spin:.12,scale:1.08});}
+  else if(!on&&washStage){washStage.dispose();washStage=null;el.hidden=true;}
+}
 /* hold a card to put it in the wash, or take it out */
 var press=null,pressFired=false;
 function setWash(list,on){
   var was=list.map(function(i){return !!i.wash;});
-  list.forEach(function(i){i.wash=on;});save();vt(render);
+  list.forEach(function(i){i.wash=on;});save();vt(render);if(washStage)washStage.burst(5);
   toast(list.length>1?(on?"In the wash":"All clean"):(on?list[0].name+" is in the wash":list[0].name+" is clean"),{label:"Undo",fn:function(){list.forEach(function(i,n){i.wash=was[n];});save();vt(render);}});
 }
 $("#grid").addEventListener("pointerdown",function(e){

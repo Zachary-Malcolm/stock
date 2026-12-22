@@ -201,3 +201,10 @@ The chrome objects could still vanish on iPhone. Two fixes:
 ## The ball reacts (2026-12-23)
 - **Flick**: `stage(..., {grab:true})` adds a round `.ballhit` over the ball (or pass an element, as Today does with `#tBall`, which sits above the clothes). Drags in any direction turn it and it keeps the speed it was let go with. A finger that lands on the ball never moves the page; anywhere else scrolls, swipes and closes as usual.
 - **Burst**: `stage.burst(n)` stretches the spikes from their roots on a loose spring (vertex attribute `push`, uniform `burst`, in `chromeMat`). Fired by tapping the ball, adding a piece, "Wear this" and "Wore it today". Off with reduced motion.
+
+## Liquid chrome (2026-12-23)
+The **In the wash** filter has its own chrome object: a rippling blob with three droplets that pull free and sink back (`buildLiquid`, `liquidMat`; shape and normals are computed on the GPU). `syncBlob()` makes it when the filter opens and disposes it when it closes. Flick or tap it to stir it up; putting a piece in or taking one out does too.
+
+## Later
+- **Closet poster**: share the whole closet, or one type such as jackets, as a magazine-style grid image.
+- **Monthly recap**: "December in fits" with a flickable chrome month number, most-worn piece, most repeated outfit, days logged, untouched pieces, share as image. Daily history starts 2026-12-21.
