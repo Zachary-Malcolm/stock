@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-22j">
+<meta name="stock-build" content="2026-12-23a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -81,7 +81,7 @@ header.top{position:relative;z-index:5;display:flex;align-items:center;justify-c
 .navtabs{position:relative;display:flex;gap:22px;}
 .navtabs button{padding:6px 0;color:var(--soft);transition:color .3s;}
 .navtabs button[aria-current="page"]{color:var(--ink);}
-.navtabs .bar{position:absolute;bottom:0;height:1.5px;background:var(--ink);transition:left .45s var(--ease),width .45s var(--ease);}
+.navtabs .bar{position:absolute;bottom:0;height:1.5px;background:var(--ink);}
 .hdr-r{display:flex;align-items:center;gap:10px;}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;background:var(--ink);color:var(--on-ink);font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;transition:transform .3s var(--ease),background .3s;}
 .pill:hover{transform:translateY(-1px);background:#26282a;}
@@ -95,8 +95,12 @@ header.top{position:relative;z-index:5;display:flex;align-items:center;justify-c
 .ovact{display:flex;align-items:center;gap:10px;}
 .round{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px;transition:border-color .3s,transform .3s var(--ease);}
 .round:hover{border-color:var(--ink);}
-main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;}
-.view{max-width:1320px;margin:0 auto;padding:0 18px 60px;animation:viewIn .7s var(--ease) both;}
+/* the pages sit side by side and are never display:none: swiping is native scrolling, and iOS never
+   has to take the chrome canvases apart and put them back */
+main{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:none;scrollbar-width:none;}
+main::-webkit-scrollbar{display:none;}
+.page{flex:0 0 100%;width:100%;min-width:0;height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-align:start;scroll-snap-stop:always;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;}
+.view{max-width:1320px;margin:0 auto;padding:0 18px 60px;}
 @keyframes viewIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
 
 /* hero */
@@ -113,7 +117,7 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolli
 .search:focus{outline:none;border-color:var(--ink);}
 .search::placeholder{color:var(--soft);}
 select.sel{appearance:none;-webkit-appearance:none;border:0;background:transparent;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:8px 18px 8px 0;background-image:linear-gradient(45deg,transparent 50%,#0b0b0c 50%),linear-gradient(-45deg,transparent 50%,#0b0b0c 50%);background-position:calc(100% - 7px) 55%,calc(100% - 3px) 55%;background-size:4px 4px;background-repeat:no-repeat;cursor:pointer;}
-.filters{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;}
+.filters{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;}
 .filters::-webkit-scrollbar{display:none;}
 .filters button{white-space:nowrap;color:var(--soft);padding:2px 0;transition:color .25s;}
 .filters button sup{font-size:9px;margin-left:2px;}
@@ -307,7 +311,7 @@ input[type=range]{width:100%;accent-color:var(--ink);}
 .pitem.washing img{opacity:.3;}
 .pitem.washing small::after{content:" · in the wash";color:var(--mid);}
 /* fit history: one small board per day */
-.hstrip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:10px 0 4px;margin:0 -2px;scroll-snap-type:x proximity;}
+.hstrip{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:10px 0 4px;margin:0 -2px;scroll-snap-type:x proximity;}
 .hstrip::-webkit-scrollbar{display:none;}
 .hday{flex:0 0 72px;display:flex;flex-direction:column;gap:6px;align-items:stretch;scroll-snap-align:end;text-align:left;}
 .hday .miniboard{margin:0;}
@@ -431,7 +435,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
     </div>
   </header>
   <main id="main">
-    <section class="view" id="viewCloset">
+    <div class="page" id="pgCloset"><section class="view" id="viewCloset">
       <div class="hero2">
         <div class="stage3d" id="closetStage"></div>
         <span class="cjk" style="position:relative">衣類 / コレクション</span>
@@ -455,7 +459,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
       </div>
       <div class="grid" id="grid"></div>
     </section>
-    <section class="view" id="viewFits" hidden>
+    </div><div class="page" id="pgFits"><section class="view" id="viewFits">
       <div class="hero2" style="min-height:clamp(200px,32vw,380px)">
         <span class="cjk">着こなし</span>
         <h1 class="display metal">Fits</h1>
@@ -486,7 +490,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
         <div id="savedFits"></div>
       </div>
     </section>
-  </main>
+  </div></main>
 </div>
 
 <!-- today -->
@@ -636,6 +640,7 @@ function thumbKey(id){return "stock2:thumb:"+user+":"+id;}
 function slim(k,v){return (k==="img"||k==="thumb")?undefined:v;}
 function save(){
   if(!user)return;
+  dirty.closet=dirty.fits=true;
   var ok=true;
   items.forEach(function(it){
     if(it.img&&store.get(imgKey(it.id))!==it.img)ok=store.set(imgKey(it.id),it.img)&&ok;
@@ -806,13 +811,13 @@ var PROBE=null;function probe(){if(!PROBE){var c=document.createElement("canvas"
 /* WATCHDOG. Whatever the cause (a context iOS dropped without saying, a canvas it wiped, an observer
    that never reported back), a chrome object that should be on screen and isn't gets the
    whole renderer rebuilt within a few seconds, from the same canvas and the same angle. */
-var guardBad=0,guardLast=0;
+var guardBad=0,guardLast=0,glFixes=0;
 function guard(){
   if(document.hidden||!stages.length)return;
   var bad=false;
   stages.slice().forEach(function(h){var s="ok";try{s=h.health?h.health():"ok";}catch(e){}if(s==="blank"||s==="stalled")bad=true;});
   guardBad=bad?guardBad+1:0;
-  if(guardBad>=2&&Date.now()-guardLast>4000){guardBad=0;guardLast=Date.now();rebuildGL();}
+  if(guardBad>=2&&Date.now()-guardLast>4000){guardBad=0;guardLast=Date.now();glFixes++;rebuildGL();}
 }
 setInterval(guard,1500);
 function rebuildGL(){
@@ -892,11 +897,19 @@ function makeStage(el,kind,o){
   function onScroll(){st.rect=null;}
   window.addEventListener("pointermove",onMove,{passive:true});
   window.addEventListener("scroll",onScroll,{passive:true,capture:true});
-  var io=window.IntersectionObserver?new IntersectionObserver(function(es){st.vis=es[es.length-1].isIntersecting;}):null;if(io)io.observe(el);
+  /* measured, not observed: an IntersectionObserver can stay stuck on "away" */
+  function onScreen(){var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>2&&r.left<innerWidth-2;}
+  /* back after a break: move to a brand-new canvas, so nothing depends on iOS restoring the old one's layer */
+  function freshCanvas(){
+    var n=document.createElement("canvas"),x=n.getContext("2d");if(!x||!dw||cvs.parentNode!==el)return;
+    n.width=dw;n.height=dh;n.style.cssText="display:block;width:100%;height:100%;";
+    x.drawImage(cvs,0,0);el.replaceChild(n,cvs);freeCv(cvs);cvs=n;ctx2=x;h.cvs=n;
+  }
   function frame(now){
     if(!st.alive)return;st.raf=requestAnimationFrame(frame);
     if(!st.t0){st.t0=warm?now-3000:now;st.last=now;}
-    if(document.hidden||!st.vis||!el.offsetParent||(o.base&&overlayUp())){st.last=now;return;}
+    if(document.hidden||!el.offsetParent||(o.base&&overlayUp())||!onScreen()){st.last=now;st.away=st.away||now;return;}
+    if(st.away){if(st.shown&&now-st.away>250)freshCanvas();st.away=0;}
     /* context gone: keep showing the last frame; the shared context is rebuilt and this stage with it */
     if(G!==GL||G.lost)return;
     if(renderer.getContext().isContextLost()){G.lost=true;fixGL(350);return;}
@@ -945,8 +958,7 @@ function makeStage(el,kind,o){
     /* for the watchdog: "idle" (not meant to be drawing), "ok", "stalled" (should draw but isn't) or "blank" (draws nothing) */
     health:function(){
       if(!st.alive||document.hidden||!el.offsetParent||(o.base&&overlayUp()))return "idle";
-      var r=el.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight)return "idle";
-      st.vis=true;                       /* on screen, whatever a stale observer last said */
+      if(!onScreen())return "idle";
       if(!dw)size();
       var t=performance.now();if(t-st.born<2600)return "ok";
       if(t-st.lastDraw>1500)return "stalled";
@@ -966,7 +978,7 @@ function makeStage(el,kind,o){
       if(!st.alive)return;
       st.alive=false;cancelAnimationFrame(st.raf);
       window.removeEventListener("pointermove",onMove);window.removeEventListener("scroll",onScroll,{capture:true});
-      if(ro)ro.disconnect();if(io)io.disconnect();
+      if(ro)ro.disconnect();
       dropPiece();scene.traverse(function(c){if(c.geometry)c.geometry.dispose();});mat.dispose();
       if(!keep&&cvs.parentNode===el){cvs.remove();cvs.width=cvs.height=0;}
       if(LIVE[slot]===h)LIVE[slot]=null;
@@ -1047,12 +1059,14 @@ function enter(handle){
     $("#auth").hidden=true;$("#app").hidden=false;render();moveBar();
     if(!closetStage)closetStage=stage($("#closetStage"),"star",{slot:"closet",base:true,dist:6.4,seed:11,scale:1.3});
   });
+  setPage("closet");setTimeout(function(){prep("fits");},300);
   setTimeout(function(){if(quiet()&&todayDue())openToday();},650);
 }
 $("#authForm").addEventListener("submit",function(e){e.preventDefault();var h=$("#handle").value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,"");if(!h){toast("Use letters or numbers");return;}enter(h);});
 function signOut(){
   store.del("stock:user");user=null;items=[];fits=[];log=[];closeSheet();
   [closetStage,fitStage].forEach(function(s){if(s)s.dispose();});closetStage=fitStage=null;
+  dirty.fits=true;cur={};setPage("closet");jump(false);
   $("#app").hidden=true;$("#auth").hidden=false;$("#handle").value="";
   authStage=stage($("#authStage"),"star",{slot:"auth",dist:8.2,seed:3});
 }
@@ -1085,6 +1099,7 @@ function fadeGrid(){
   });
 }
 function render(){
+  dirty.closet=false;
   var cnt=function(id){return id==="all"?items.length:items.filter(function(i){return id==="fav"?i.fav:id==="rare"?isRare(i):id==="wash"?!!i.wash:i.cat===id;}).length;};
   if(filter!=="all"&&!cnt(filter))filter="all";
   /* only show filters that have something in them */
@@ -1132,22 +1147,54 @@ $("#grid").addEventListener("click",function(e){if(pressFired){pressFired=false;
 $("#q").addEventListener("input",function(e){query=e.target.value;render();});
 $("#sort").addEventListener("change",function(e){sortBy=e.target.value;render();});
 
-function moveBar(){var a=document.querySelector('.navtabs [aria-current="page"]'),bar=$("#tabBar");if(!a)return;bar.style.left=a.offsetLeft+"px";bar.style.width=a.offsetWidth+"px";}
-window.addEventListener("resize",moveBar);
-function tab(which){
-  var closet=which==="closet";
-  if((closet&&!$("#viewCloset").hidden)||(!closet&&!$("#viewFits").hidden))return;
-  vt(function(){
-    $("#viewCloset").hidden=!closet;$("#viewFits").hidden=closet;
-    if(closet){$("#tabCloset").setAttribute("aria-current","page");$("#tabFits").removeAttribute("aria-current");}
-    else{$("#tabFits").setAttribute("aria-current","page");$("#tabCloset").removeAttribute("aria-current");}
-    moveBar();$("#main").scrollTop=0;
-    if(!closet){
-      if(!fitStage)fitStage=stage($("#fitStage3d"),"halo",{slot:"fits",base:true,dist:7.4,seed:5,spin:.2,scale:.82});
-      if(!Object.keys(cur).length)shuffle();else renderFit();renderSaved();
-    }else render();
+/* ---------- pages: swipe or tap between Closet and Fits ---------- */
+var page="closet",goal=null,goalT=0,pageT=0,dirty={closet:false,fits:true};
+function pageEl(p){return p==="fits"?$("#pgFits"):$("#pgCloset");}
+function onFits(){return page==="fits";}
+/* the underline follows the finger: at = 0 on Closet, 1 on Fits */
+function moveBar(at){
+  var m=$("#main"),a=$("#tabCloset"),b=$("#tabFits"),bar=$("#tabBar");
+  if(typeof at!=="number")at=m.clientWidth?m.scrollLeft/m.clientWidth:0;
+  at=Math.max(0,Math.min(1,at));
+  bar.style.left=a.offsetLeft+(b.offsetLeft-a.offsetLeft)*at+"px";bar.style.width=a.offsetWidth+(b.offsetWidth-a.offsetWidth)*at+"px";
+}
+function setPage(p){
+  page=p;
+  [["closet",$("#tabCloset")],["fits",$("#tabFits")]].forEach(function(x){
+    if(x[0]===p)x[1].setAttribute("aria-current","page");else x[1].removeAttribute("aria-current");
+    pageEl(x[0]).inert=x[0]!==p;
   });
 }
+/* bring a page up to date before it slides into view */
+function prep(p){
+  if(!user)return;
+  if(p==="fits"){
+    if(!fitStage)fitStage=stage($("#fitStage3d"),"halo",{slot:"fits",base:true,dist:7.4,seed:5,spin:.2,scale:.82});
+    if(dirty.fits){if(!Object.keys(cur).length)shuffle();else renderFit();renderSaved();}
+  }else if(dirty.closet)render();
+}
+function jump(smooth){
+  var m=$("#main"),x=page==="fits"?m.clientWidth:0;
+  m.scrollTo({left:x,behavior:smooth&&!reduceMotion?"smooth":"auto"});
+}
+function tab(which){
+  if(page===which){pageEl(which).scrollTop=0;return;}
+  prep(which);setPage(which);goal=which;jump(true);
+  clearTimeout(goalT);goalT=setTimeout(function(){if(goal){goal=null;jump(false);moveBar();}},900);
+}
+$("#main").addEventListener("scroll",function(e){
+  if(e.target!==this)return;
+  var w=this.clientWidth;if(!w||!user)return;
+  var at=this.scrollLeft/w,now=at>.5?"fits":"closet";moveBar(at);
+  if(goal){if(Math.abs(at-(goal==="fits"?1:0))<.01)goal=null;return;}
+  if(at>.004&&at<.996)prep(page==="fits"?"closet":"fits");
+  clearTimeout(pageT);
+  if(now!==page)pageT=setTimeout(function(){if(!goal)setPage(now);},60);
+},{passive:true});
+/* a finger on the page takes over from a tap's slide */
+$("#main").addEventListener("touchstart",function(){goal=null;clearTimeout(goalT);},{passive:true});
+window.addEventListener("resize",function(){jump(false);moveBar();});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)dirty.fits=true;});
 $("#tabCloset").addEventListener("click",function(){tab("closet");});
 $("#tabFits").addEventListener("click",function(){tab("fits");});
 
@@ -1242,7 +1289,7 @@ function buildDetail(it){
     toast("Deleted "+it.name,{label:"Undo",fn:function(){
       items.splice(Math.min(at,items.length),0,it);
       curKeys.forEach(function(k){cur[k]=it.id;});fitKeys.forEach(function(p){p[0].slots[p[1]]=it.id;});
-      save();render();if(!$("#viewFits").hidden){renderFit();renderSaved();}
+      save();render();if(onFits()){renderFit();renderSaved();}
     }});
   });
   $("#dScroll").scrollTop=0;
@@ -1261,7 +1308,7 @@ function closeDetail(deleted){
 function finishClose(deleted,id){
   var done=function(){
     $("#detail").hidden=true;closingDetail=false;render();
-    if(!$("#viewFits").hidden){renderFit();renderSaved();}
+    if(onFits()){renderFit();renderSaved();}
   };
   if(document.startViewTransition&&!reduceMotion&&!deleted&&id){
     var vtObj=document.startViewTransition(function(){
@@ -1309,7 +1356,7 @@ function dropDetail(){
   if(detailStage){detailStage.dispose();detailStage=null;}
   var di=$("#dImg");if(di)di.style.visibility="";
   $("#detail").hidden=true;openId=null;closingDetail=false;render();
-  if(!$("#viewFits").hidden){renderFit();renderSaved();}
+  if(onFits()){renderFit();renderSaved();}
 }
 swipeDown($("#detail"),$("#dScroll"),dropDetail);
 swipeDown($("#sheet"),$("#sheet"),closeSheet);
@@ -1580,7 +1627,7 @@ function renderHist(){
 $("#hist").addEventListener("click",function(e){
   var b=e.target.closest("[data-day]");if(!b)return;var en=logOn(b.dataset.day);if(!en)return;
   cur={};Object.keys(en.slots).forEach(function(k){if(byId(en.slots[k]))cur[k]=en.slots[k];});
-  renderFit();$("#main").scrollTop=0;toast(b.dataset.day===today()?"Loaded today’s fit":"Loaded "+b.querySelector(".dl span").textContent+"’s fit");
+  renderFit();pageEl("fits").scrollTop=0;toast(b.dataset.day===today()?"Loaded today’s fit":"Loaded "+b.querySelector(".dl span").textContent+"’s fit");
 });
 /* ---------- today: the first thing you see each morning ---------- */
 var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],todaySl=null,todayStage=null,todayN=0;
@@ -1621,7 +1668,7 @@ $("#tWear").addEventListener("click",function(){
   Object.keys(sl).forEach(function(k){var it=byId(sl[k]);if(it)wear(it);});
   cur=JSON.parse(JSON.stringify(sl));save();
   closeToday(function(){
-    if($("#viewFits").hidden)tab("fits");else{renderFit();renderSaved();}
+    if(!onFits())tab("fits");else{renderFit();renderSaved();}
     render();toast("Logged for today");
   });
 });
@@ -1629,6 +1676,7 @@ swipeDown($("#today"),$("#tScroll"),dropToday);
 /* left open overnight: show it when the app comes back on a new day */
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&quiet()&&todayDue())setTimeout(openToday,300);});
 function renderSaved(){
+  dirty.fits=false;
   renderHist();
   if(!fits.length){$("#savedFits").innerHTML='<div class="empty">No saved fits yet.</div>';return;}
   $("#savedFits").innerHTML=fits.map(function(f,n){
@@ -1644,7 +1692,7 @@ $("#savedFits").addEventListener("click",function(e){
   var b=e.target.closest("button");if(!b)return;
   var id=b.dataset.load||b.dataset.wear||b.dataset.del||b.dataset.share,f=fits.filter(function(x){return x.id===id;})[0];if(!f)return;
   if(b.dataset.share){shareFit(f.slots,f.name);return;}
-  if(b.dataset.load){cur=JSON.parse(JSON.stringify(f.slots));renderFit();$("#main").scrollTop=0;toast("Loaded "+f.name);}
+  if(b.dataset.load){cur=JSON.parse(JSON.stringify(f.slots));renderFit();pageEl("fits").scrollTop=0;toast("Loaded "+f.name);}
   if(b.dataset.wear){
     if(f.lastWorn===today()){toast("Already logged today");return;}
     f.worn=(f.worn||0)+1;f.lastWorn=today();logFit(f.slots);
@@ -1680,7 +1728,7 @@ $("#menuBtn").addEventListener("click",function(){
     '<p class="note" style="margin:0 0 8px">'+backupNote()+'</p><button class="pill block" id="mExport" type="button">Save backup</button>'+
     '<button class="pill block ghost" id="mCopy" type="button">Copy backup</button>'+
     '<button class="pill block ghost" id="mImport" type="button">Import backup</button>'+
-    '<button class="pill block warn" id="mOut" type="button">Sign out</button></div>');
+    '<button class="pill block warn" id="mOut" type="button">Sign out</button><p class="note" style="margin:10px 0 0">Version '+document.querySelector('meta[name="stock-build"]').content+' · 3D restarts '+glFixes+'</p></div>');
   $("#mTheme").addEventListener("click",function(e){var b=e.target.closest("[data-t]");if(!b)return;setTheme(b.dataset.t);
     [].forEach.call(this.querySelectorAll("[data-t]"),function(x){x.setAttribute("aria-pressed",String(x===b));});});
   $("#mExport").addEventListener("click",exportBackup);
@@ -2006,7 +2054,7 @@ function review(S){
     var many=batchAdded>1?batchAdded:0;batchTotal=0;batchAdded=0;
     filter="all";query="";$("#q").value="";
     var nid=items[0].id,ri=$("#rImg");
-    if($("#viewCloset").hidden||!document.startViewTransition||reduceMotion||!ri){closeAdd();if($("#viewCloset").hidden)tab("closet");else render();}
+    if(onFits()||!document.startViewTransition||reduceMotion||!ri){closeAdd();if(onFits())tab("closet");else render();}
     else{
       ri.style.viewTransitionName="newpiece";var land=null;
       var t=vt(function(){
@@ -2016,7 +2064,7 @@ function review(S){
         landing=nid;render();landing=null;
         land=document.querySelector('#grid [data-img="'+nid+'"]');
         if(land){
-          var m=$("#main"),r=land.closest(".card").getBoundingClientRect();
+          var m=pageEl("closet"),r=land.closest(".card").getBoundingClientRect();
           if(r.top<90||r.bottom>innerHeight-20)m.scrollTop+=r.top-Math.max(110,innerHeight*.28);
           land.style.viewTransitionName="newpiece";seenImg[nid]=1;
         }

@@ -191,3 +191,9 @@ pieces are never flagged. Sorted longest-idle first; cards show "Last worn 3mo a
 The chrome objects could still vanish on iPhone. Two fixes:
 - **Canvas memory**: iOS caps total canvas memory and frees canvases lazily. Cutout refining made several full-size canvases every 160 ms, which could push the app over the cap; past it, canvases come up blank. Every temporary canvas is now zeroed as soon as it's used (`freeCv`).
 - **Watchdog**: every 1.5 s each on-screen stage reports `health()`: idle, ok, stalled (should draw but hasn't for 1.5 s) or blank (reads back no pixels through a 16×16 probe). Two bad checks in a row rebuild the whole renderer (at most every 4 s), reusing each canvas and angle. It also checks right after the app returns from the background. A failed frame no longer kills a stage.
+
+## Swipe between pages; objects vanishing on page switch (2026-12-23)
+- Closet and Fits are two `.page` scrollers side by side in `main` (native scroll-snap). Neither is ever `display:none`, and a page switch no longer uses a View Transition. `page` / `onFits()` hold the state, `tab()` slides, `prep()` updates a page (if `dirty`) before it slides in.
+- Why: the old switch hid a page and its chrome canvas, then put it back. The watchdog reads canvas pixels, so it can't see a canvas that is drawn but not shown. Not reproduced on a desktop browser; this removes the hide/show altogether.
+- A stage that was away for over 250 ms returns on a brand-new canvas (`freshCanvas`). Visibility is measured each frame (`onScreen`), not taken from an IntersectionObserver.
+- The bottom of the menu shows the version and how many times the watchdog restarted the 3D.
