@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <script>(function(){var t="auto";try{t=localStorage.getItem("stock:theme")||"auto";}catch(e){}document.documentElement.setAttribute("data-theme",t);
 var d=t==="dark"||(t==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);document.querySelector('meta[name="theme-color"]').content=d?"#0b0b0c":"#ffffff";})();</script>
-<meta name="stock-build" content="2026-12-23d">
+<meta name="stock-build" content="2026-12-23e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -138,10 +138,10 @@ select.sel{appearance:none;-webkit-appearance:none;border:0;background:transpare
 .card:hover .pic img{transform:scale(1.06) rotate(-1.5deg);}
 .card .pic{contain:paint;}
 .stage3d{contain:strict;}
-/* the part of the ball a finger can grab: sideways spins it, up and down still scrolls the page */
-.ballhit{position:absolute;left:50%;top:50%;height:66%;max-width:80%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;touch-action:pan-y;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+/* the part of the ball a finger can grab: every direction spins it, and the page stays put */
+.ballhit{position:absolute;left:50%;top:50%;height:66%;max-width:80%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;touch-action:none;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 .ballhit:active{cursor:grabbing;}
-.tboard{touch-action:pan-y;}
+.tboard .ballhit{z-index:8;}
 .card .tag{position:absolute;left:10px;top:10px;}
 .card .fav{position:absolute;right:12px;top:10px;font-size:13px;}
 .card .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:12px;}
@@ -510,7 +510,7 @@ html[data-theme=dark] .sheet{border-top:1px solid var(--line);}
   </div>
   <div class="ovbody" id="tScroll"><div class="ovinner">
     <div class="thead"><h2 class="display metal">Today</h2><span class="cjk">今日の一着</span></div>
-    <div class="tboard" id="tBoard"><div class="stage3d" id="tStage"></div><div class="tp" id="tPieces"></div>
+    <div class="tboard" id="tBoard"><div class="stage3d" id="tStage"></div><div class="tp" id="tPieces"></div><div class="ballhit" id="tBall" aria-hidden="true"></div>
       <span class="corner c1 mono mid" id="tNo">01</span><span class="corner c3 mono mid">Picked for you</span></div>
     <p class="tnames mono mid" id="tNames"></p>
     <div class="btnrow"><button class="pill block out" id="tShuffle" type="button">Shuffle</button><button class="pill block" id="tWear" type="button">Wear this</button></div>
@@ -921,7 +921,6 @@ function makeStage(el,kind,o){
   function gMove(e){
     if(!drag||e.pointerId!==drag.id)return;
     if(!drag.on){if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<6)return;
-      if(e.pointerType==="touch"&&Math.abs(e.clientY-drag.y0)>=Math.abs(e.clientX-drag.x0)){drag=null;return;}   /* up or down: the page scrolls */
       drag.on=true;wx=wy=0;drag.x=e.clientX;drag.y=e.clientY;drag.t=e.timeStamp;try{hit.setPointerCapture(e.pointerId);}catch(_){}return;}
     var k=1/Math.max(60,(hit.clientHeight||200)*.45),rx=(e.clientY-drag.y)*k,ry=(e.clientX-drag.x)*k,dt=Math.max(.004,(e.timeStamp-drag.t)/1000);
     turn(rx,ry);drag.vx+=(rx/dt-drag.vx)*.45;drag.vy+=(ry/dt-drag.vy)*.45;
@@ -934,8 +933,8 @@ function makeStage(el,kind,o){
     if(reduceMotion||e.timeStamp-g.t>90)return;       /* held still before letting go: no throw */
     var v=Math.hypot(g.vx,g.vy),c=v>16?16/v:1;wx=g.vx*c;wy=g.vy*c;
   }
-  /* sideways belongs to the ball, not to the page swipe behind it */
-  function gTouch(e){if(!drag||e.touches.length!==1)return;var t=e.touches[0];if(e.cancelable&&(drag.on||Math.abs(t.clientX-drag.x0)>Math.abs(t.clientY-drag.y0)))e.preventDefault();}
+  /* a finger that lands on the ball never scrolls, swipes or closes the page behind it */
+  function gTouch(e){if(drag&&e.cancelable)e.preventDefault();}
   var GE=[["pointerdown",gDown],["pointermove",gMove],["pointerup",gUp],["pointercancel",gUp]];
   if(o.grab){
     if(o.grab===true){hit=document.createElement("div");hit.className="ballhit";hit.setAttribute("aria-hidden","true");el.appendChild(hit);made=true;}else hit=o.grab;
@@ -1381,7 +1380,7 @@ $("#dClose").addEventListener("click",function(){closeDetail(false);});
 function swipeDown(el,scroller,onClose){
   var y0=null,x0=0,dy=0,t0=0,on=false;
   el.addEventListener("touchstart",function(e){
-    if(e.touches.length!==1||(scroller&&scroller.scrollTop>2)||e.target.closest("input,textarea,select,.refine")){y0=null;return;}
+    if(e.touches.length!==1||(scroller&&scroller.scrollTop>2)||e.target.closest("input,textarea,select,.refine,.ballhit")){y0=null;return;}
     y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;t0=Date.now();on=false;
   },{passive:true});
   el.addEventListener("touchmove",function(e){
@@ -1703,7 +1702,7 @@ function openToday(){
   $("#tDate").textContent=DOW[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()]+" · "+d.getFullYear();
   var ov=$("#today");ov.classList.remove("closing");ov.hidden=false;$("#tScroll").scrollTop=0;
   paintToday(false);
-  if(!todayStage)todayStage=stage($("#tStage"),"star",{slot:"today",grab:$("#tBoard"),dist:6.6,seed:11,scale:1.05,spin:.35});
+  if(!todayStage)todayStage=stage($("#tStage"),"star",{slot:"today",grab:$("#tBall"),dist:6.6,seed:11,scale:1.05,spin:.35});
 }
 var TORD=["head","outer","mid","top","bottom","shoes","acc"];
 function paintToday(anim){

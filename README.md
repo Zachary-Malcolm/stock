@@ -199,5 +199,5 @@ The chrome objects could still vanish on iPhone. Two fixes:
 - The bottom of the menu shows the version and how many times the watchdog restarted the 3D.
 
 ## The ball reacts (2026-12-23)
-- **Flick**: `stage(..., {grab:true})` adds a round `.ballhit` over the ball (or pass an element, as Today does with its board). Sideways drags turn it and it keeps the speed it was let go with; up/down still scrolls, and swipes beside the ball still change page.
+- **Flick**: `stage(..., {grab:true})` adds a round `.ballhit` over the ball (or pass an element, as Today does with `#tBall`, which sits above the clothes). Drags in any direction turn it and it keeps the speed it was let go with. A finger that lands on the ball never moves the page; anywhere else scrolls, swipes and closes as usual.
 - **Burst**: `stage.burst(n)` stretches the spikes from their roots on a loose spring (vertex attribute `push`, uniform `burst`, in `chromeMat`). Fired by tapping the ball, adding a piece, "Wear this" and "Wore it today". Off with reduced motion.
